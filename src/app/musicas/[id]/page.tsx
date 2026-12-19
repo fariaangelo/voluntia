@@ -40,6 +40,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
   const [spotifyCand, setSpotifyCand] = useState<{
     titulo: string; artista: string; album?: string; url: string; fonte?: string;
   } | null>(null);
+  const [buscandoTudo, setBuscandoTudo] = useState(false);
 
   useEffect(() => {
     try {
@@ -167,6 +168,42 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
     } finally { setBuscandoSpotify(false); }
   }
 
+  // Busca de uma vez: cifra/letra + YouTube + Spotify. Só preenche o que
+  // estiver vazio, para não sobrescrever algo que você já colou.
+  async function buscarTudo() {
+    const titulo = (f.titulo ?? "").trim();
+    if (!titulo) { setMsg("Informe o título do louvor antes de buscar."); return; }
+    setBuscandoTudo(true);
+    try {
+      const r = await postJson("/api/musicas/buscar-tudo", { titulo, artista: (f.artista ?? "").trim() });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setMsg(Object.values(j.detalhes ?? {}).flat().join(". ") || j.erro || "Não foi possível buscar.");
+        return;
+      }
+      const res = j.resultado as {
+        cifra: { cifra?: string; letra?: string; tomOriginal?: string } | null;
+        letra: { letra: string; fonte: string } | null;
+        youtube: { url: string } | null;
+        spotify: { url: string } | null;
+        avisos: string[];
+      };
+      const novo: Form = { ...f };
+      const preenchidos: string[] = [];
+      if (!novo.cifra?.trim() && res.cifra?.cifra) { novo.cifra = res.cifra.cifra; preenchidos.push("cifra"); }
+      const letraAchada = res.cifra?.letra ?? res.letra?.letra;
+      if (!novo.letra?.trim() && letraAchada) { novo.letra = letraAchada; preenchidos.push("letra"); }
+      if (!novo.tomOriginal?.trim() && res.cifra?.tomOriginal) { novo.tomOriginal = res.cifra.tomOriginal; preenchidos.push("tom"); }
+      if (!novo.linkYoutube?.trim() && res.youtube?.url) { novo.linkYoutube = res.youtube.url; preenchidos.push("YouTube"); }
+      if (!novo.linkSpotify?.trim() && res.spotify?.url) { novo.linkSpotify = res.spotify.url; preenchidos.push("Spotify"); }
+      setF(novo);
+      setMsg([
+        preenchidos.length ? `Busca concluída: ${preenchidos.join(", ")} preenchido(s).` : "Busca concluída: nada em branco para preencher.",
+        res.avisos.length ? `Não encontrado: ${res.avisos.join(" · ")}` : "",
+      ].filter(Boolean).join(" ") + " Revise e clique em Salvar louvor.");
+    } finally { setBuscandoTudo(false); }
+  }
+
   function aplicarSpotify() {
     if (!spotifyCand) return;
     setF((prev) => ({
@@ -195,7 +232,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
     setMsg("Dados importados para os campos — revise e clique em Salvar louvor.");
   }
 
-  const salvou = msg.startsWith("Louvor salvo");
+  const salvou = msg.startsWith("Louvor salvo") || msg.startsWith("Busca concluída");
   const tags = (f.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean);
   const campoTexto = (chave: string, rotuloCampo: string, area = false, rows = 10, mono = false) => (
     <label className={`${rotulo} space-y-1`}>
@@ -306,7 +343,21 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
 
       {carregado && editar && (
         <>
-          {campoTexto("titulo", "Título")}
+          {/* Topo: nome + artista e a busca automática de tudo */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {campoTexto("titulo", "Título")}
+            {campoTexto("artista", "Artista")}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+            <button type="button" className={botao} disabled={buscandoTudo || !(f.titulo ?? "").trim()}
+              onClick={() => void buscarTudo()}>
+              {buscandoTudo ? "Buscando…" : "Buscar tudo automaticamente"}
+            </button>
+            <p className="min-w-52 flex-1 text-sm text-gray-700">
+              Preenche <strong>cifra e letra</strong>, <strong>link do YouTube</strong> e <strong>link do Spotify</strong>
+              a partir do título e do artista — só o que estiver em branco.
+            </p>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {campoTexto("tomOriginal", "Tom original")}
             {campoTexto("bpm", "BPM (andamento)")}
@@ -430,9 +481,8 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
             </p>
           ) : null}
           <details className="rounded-xl border border-gray-200 p-3">
-            <summary className="cursor-pointer font-semibold text-gray-700">Mais opções (artista, etiquetas, observações)</summary>
+            <summary className="cursor-pointer font-semibold text-gray-700">Mais opções (etiquetas, observações)</summary>
             <div className="mt-3 space-y-3">
-              {campoTexto("artista", "Artista")}
               {campoTexto("tags", "Etiquetas (separe por vírgula)")}
               {campoTexto("observacoes", "Observações", true, 3)}
             </div>
