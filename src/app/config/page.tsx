@@ -38,6 +38,27 @@ export default function Config() {
   const [editGrupo, setEditGrupo] = useState<{ id: string; nome: string }>();
   const [nomeIgreja, setNomeIgreja] = useState("");
   const [selecaoMembros, setSelecaoMembros] = useState<Record<string, string[]>>({});
+  const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
+
+  // Aviso de versão nova (rota só responde para administrador; não-admin recebe 403 e nada aparece).
+  useEffect(() => {
+    fetchApi("/api/atualizacao").then(async (r) => {
+      if (!r.ok) return;
+      const j = (await r.json().catch(() => ({}))) as { atual?: string; nova?: string | null; url?: string | null };
+      if (!j.nova) return;
+      let vista = "";
+      try { vista = localStorage.getItem("versao-ja-vista") ?? ""; } catch { /* sem localStorage */ }
+      if (vista === j.nova) return;
+      setAvisoVersao({ atual: j.atual ?? "", nova: j.nova, url: j.url ?? "" });
+    }).catch(() => { /* sem rede/GitHub: segue sem aviso */ });
+  }, []);
+
+  function dispensarVersao() {
+    if (avisoVersao) {
+      try { localStorage.setItem("versao-ja-vista", avisoVersao.nova); } catch { /* ignora */ }
+    }
+    setAvisoVersao(null);
+  }
 
   async function carregar() {
     const r = await fetchApi("/api/config");
@@ -119,6 +140,18 @@ export default function Config() {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">Configurações</h1>
+      {avisoVersao && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status">
+          <p className="text-sm text-amber-900">
+            Nova versão do Voluntia: <strong>{avisoVersao.nova}</strong> — você está na <strong>{avisoVersao.atual}</strong>.
+            {avisoVersao.url && (
+              <>{" "}<a className="font-semibold underline" href={avisoVersao.url} target="_blank" rel="noreferrer">Ver o que mudou</a>.</>
+            )}
+            {" "}Para atualizar, quem administra o servidor roda <code>git pull</code> e <code>docker compose up -d --build</code>.
+          </p>
+          <button className={botaoSecundario} onClick={dispensarVersao}>Agora não</button>
+        </div>
+      )}
       {msg && <p role="status" className={ok ? avisoOk : avisoErro}>{msg}</p>}
       <nav className="flex flex-wrap gap-2" aria-label="Configurações rápidas">
         <a href={comBase("/config/regras")} className={botaoSecundario}>Regras de escala (fixo/rodízio)</a>

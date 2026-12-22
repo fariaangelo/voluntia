@@ -8,11 +8,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      minio:
-        condition: service_started
-    # Só na própria VPS: o acesso externo é pelo proxy HTTPS (Caddy/Coolify), nunca direto na 3000.
+    # VPS com proxy HTTPS (Coolify/Caddy): deixe APP_PORT_BIND vazio no .env
+    # (padrão 127.0.0.1 — externo só pelo proxy).
+    # Casa/rede local: defina APP_PORT_BIND=0.0.0.0 para acessar por http://IP:3000.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${APP_PORT_BIND:-127.0.0.1}:3000:3000"
 
   db:
     image: postgres:16-alpine
@@ -31,17 +31,7 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:latest
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
-    volumes:
-      - minio_data:/data
-
-  # Backup diário do banco (pg_dump), com retenção
+  # Backup diário do banco (pg_dump), com retenção.
   db_backup:
     image: prodrigestivill/postgres-backup-local:16
     restart: unless-stopped
@@ -62,5 +52,4 @@ services:
 
 volumes:
   db_data:
-  minio_data:
   db_backups:

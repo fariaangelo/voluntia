@@ -130,17 +130,23 @@ domínios de exemplo/teste são recusados. Gestores (administrador/pastor) devem
   Confirmação/recusa **somente pelo próprio escalado**, com motivo opcional na recusa.
 - **Minhas escalas (`/minhas-escalas`)** — próximos cultos do membro, com suas funções/status
   e os louvores de cada grupo para ensaiar (letra/cifra no detalhe do louvor).
-- **Buscar letra ou cifra** — no cadastro do louvor: busca de letra por
-  título+artista (API aberta lyrics.ovh), **busca automática de cifra** (acordes + letra) por
-  título+artista no Cifras.com.br, ou **colar manualmente o texto da cifra copiada**
-  de um app/site, com separação automática letra/cifra e detecção do tom. Na leitura do
-  louvor, o celular mostra botões grandes **Louvor/Cifra** em largura total, como no desktop.
-  No campo **Link do Spotify**, o botão **Buscar** consulta o catálogo do Spotify (título +
-  artista, API oficial com credenciais em Configurações → Spotify), mostra o resultado
-  encontrado e só preenche o link ao clicar em **Usar este link**.
+- **Buscar letra ou cifra** — no topo do cadastro do louvor, **título + artista** ao lado do
+  botão **Buscar tudo automaticamente**, que preenche de uma vez **cifra, letra, tom, link do
+  YouTube e link do Spotify** (só o que estiver em branco; o YouTube é buscado na busca de
+  vídeos e o Spotify na API oficial, com credenciais em Configurações → Spotify). Também dá
+  para buscar separadamente: **letra** (Vagalume → lyrics.ovh → letra da cifra do
+  Cifras.com.br — a API do Spotify não fornece letra), **cifra** (Cifras.com.br, devolvendo
+  acordes + letra + tom) ou **colar o texto da cifra copiada** de um app/site (separa
+  letra/cifra e detecta o tom). Ao **salvar um louvor sem link**, YouTube e Spotify são
+  buscados automaticamente. Na leitura do louvor, o celular mostra botões grandes
+  **Louvor/Cifra** em largura total, como no desktop.
   Título e artista são normalizados ao salvar/importar — primeira letra maiúscula e demais
   minúsculas, mantendo **Deus** sempre com D maiúsculo e **Jesus** sempre com J maiúsculo.
   Importação em lote do HolyLyrics é exclusiva do administrador (ver abaixo).
+- **Aviso de versão nova (somente administrador)** — a tela de Configurações mostra um
+  aviso quando há versão mais nova no GitHub (compara `package.json` com a release/tag mais
+  recente, cache de 6h, falha silenciosa sem rede) e o administrador pode dispensá-lo por
+  versão. Rota `GET /api/atualizacao` responde apenas ao administrador.
 - **Regras de escala (`/config/regras`)** — quem é escalado automaticamente por culto + função:
   fixo ou rodízio (unidade por culto/fim de semana, a cada N semanas, data âncora), grupo
   opcional e lista ordenada de pessoas (somente ativas com a função cadastrada).
@@ -288,8 +294,9 @@ O caminho suportado é **exportar → importar arquivo**:
 git clone https://github.com/fariaangelo/voluntia.git
 cd voluntia
 cp .env.example .env            # preencha JWT_ACCESS_SECRET, EMAIL_ENC_KEY, senhas do banco e SEED_SENHA_INICIAL
+                                # senha do banco: só letras/números (openssl rand -hex 32) — ver "Problemas comuns"
                                 # DATABASE_URL com host "db" é para dentro do Docker; fora dele use "localhost"
-docker compose up -d db minio   # ou um PostgreSQL 16 local
+docker compose up -d db         # ou um PostgreSQL 16 local
 npm install
 npx prisma migrate deploy       # aplica as migrations versionadas (inclui pg_trgm)
 npm run db:seed                 # SOMENTE desenvolvimento: cria igreja e usuários de exemplo
@@ -314,7 +321,43 @@ docker compose up -d --build
 # NÃO rode o seed em produção: na primeira subida, use a tela /setup (ver "Primeiro login")
 ```
 
-O container `app` roda `prisma migrate deploy` ao iniciar.
+O container `app` roda `prisma migrate deploy` ao iniciar. O compose sobe `app`, `db`
+(PostgreSQL 16) e `db_backup` (pg_dump diário). O MinIO/S3 foi removido do compose —
+o app ainda não usa storage de arquivos (a logomarca fica no banco).
+
+### Instalação em casa (servidor local, NAS ou PC com Ubuntu/Docker)
+
+Para testar ou usar na rede da igreja sem VPS:
+
+```bash
+# 1. Docker + plugin compose (CasaOS já traz; em Ubuntu puro: curl -fsSL https://get.docker.com | sh)
+docker --version && docker compose version
+
+# 2. Baixar o projeto
+git clone https://github.com/fariaangelo/voluntia.git && cd voluntia
+
+# 3. Configurar (senhas do banco em HEX, para não quebrar a DATABASE_URL)
+cp .env.example .env
+nano .env
+#   POSTGRES_PASSWORD=$(openssl rand -hex 32)  → mesma senha na DATABASE_URL
+#   JWT_ACCESS_SECRET / JWT_REFRESH_SECRET / EMAIL_ENC_KEY → openssl rand -base64 48 cada
+#   APP_URL=http://IP_DO_SERVIDOR:3000   (IP local, ex.: 192.168.1.50)
+#   APP_PORT_BIND=0.0.0.0                ← essencial em casa: publica o app na rede local
+
+# 4. Subir (primeira vez demora: baixa imagens e builda)
+docker compose up -d --build
+docker compose ps                # app, db, db_backup "Up"; db "healthy"
+
+# 5. Primeiro acesso: http://IP_DO_SERVIDOR:3000 → tela /setup (igreja + administrador)
+```
+
+Notas:
+- **Docker sem sudo**: `sudo usermod -aG docker $USER` e entre/saia do SSH (ou `newgrp docker`).
+- **Firewall**: se o IP local não abrir de outros aparelhos, libere a porta (`sudo ufw allow 3000`).
+- **HTTPS não é obrigatório em casa** — o app funciona em `http://IP:3000` na rede local.
+- **Atualizar**: `git pull && docker compose up -d --build` (o banco é preservado no volume
+  `db_data` e as migrations rodam sozinhas na subida).
+- **Acesso fora de casa**: use Tailscale (ou equivalente) no servidor e no seu aparelho.
 
 ## Deploy no Coolify (caminho usado em produção)
 
@@ -362,7 +405,6 @@ cp .env.example .env
 openssl rand -hex 24      # senha do banco (hex: sem caracteres especiais na URL)
 openssl rand -base64 48   # JWT_ACCESS_SECRET
 openssl rand -base64 48   # EMAIL_ENC_KEY (criptografia das senhas de e-mail/MFA)
-openssl rand -base64 48   # S3_SECRET_KEY (só se for usar o MinIO do compose)
 nano .env                 # preencha POSTGRES_PASSWORD (igual na DATABASE_URL), JWT_ACCESS_SECRET, EMAIL_ENC_KEY
                           # APP_URL=https://seu-dominio (ou http://IP:3000 só para o teste inicial)
 ```
@@ -371,7 +413,7 @@ nano .env                 # preencha POSTGRES_PASSWORD (igual na DATABASE_URL), 
 
 ```bash
 docker compose up -d --build
-docker compose ps         # app, db, minio, db_backup "Up"; app roda as migrations ao iniciar
+docker compose ps         # app, db, db_backup "Up"; app roda as migrations ao iniciar
 curl http://127.0.0.1:3000/api/health
 ```
 
@@ -398,6 +440,17 @@ apagados por isso.
 
 - **`npm run start` falha com “Could not find a production build”** — rode `npm run build`
   antes, ou use `npm run prod` (build+start). Rodar `npm run dev` apaga o build de produção.
+- **App não sobe com `P1013: The provided database string is invalid`** — a senha do banco
+  tem caracteres especiais (`/`, `+`, `=` — comuns em `openssl rand -base64`) que quebram a
+  `DATABASE_URL`. Gere a senha em hex (`openssl rand -hex 32`), atualize `POSTGRES_PASSWORD`
+  e a `DATABASE_URL` no `.env` e suba de novo. Se o banco já tinha sido criado com a senha
+  antiga, zere o volume do teste (`docker compose down -v` e `up -d --build`) — só faça isso
+  com banco de teste, pois apaga os dados.
+- **App não abre pelo IP na rede local** — confira se `APP_PORT_BIND=0.0.0.0` está no `.env`
+  (sem ele o compose publica o app só em `127.0.0.1`), se a porta está liberada no firewall
+  (`sudo ufw allow 3000`) e rode `docker compose ps` para ver se o `app` está de pé.
+- **`permission denied ... docker.sock`** — seu usuário não está no grupo do Docker:
+  `sudo usermod -aG docker $USER` e entre/saia do SSH (ou `newgrp docker`).
 - **Login não entra pelo celular na rede interna** — em produção sobre `http://192.168.x.x`
   o cookie de sessão só é marcado `Secure` quando `APP_URL` é `https://`; confira se o
   aparelho está na mesma rede e se o servidor está rodando no PC/VPS.
