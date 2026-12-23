@@ -140,16 +140,20 @@ export default function Home() {
             </p>
           )}
           <AvisoConfirmacao />
-          <nav className="grid gap-3 sm:grid-cols-2" aria-label="Atalhos do aplicativo">
+          {/* Celular: atalhos compactos em 2 colunas (ícone acima do título, sem descrição;
+              a seta some para o título usar a largura toda e não quebrar palavra).
+              Desktop (sm+): cartões na horizontal com a descrição, como antes. */}
+          <nav className="grid grid-cols-2 gap-2.5 sm:gap-3" aria-label="Atalhos do aplicativo">
             {itens.map((i) => (
               <a key={i.href} href={comBase(i.href)}
-                className={`${cartao} group flex items-start gap-3 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:translate-y-px`}>
-                <img src={comBase(`/icons/${i.icone}`)} alt="" className="h-12 w-12 shrink-0 rounded-xl" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2 font-bold text-indigo-900">
-                    {i.titulo} <span aria-hidden className="text-lg text-indigo-400 transition group-hover:translate-x-1">→</span>
+                className={`${cartao} group flex flex-col items-start gap-2 p-3 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:translate-y-px sm:flex-row sm:items-start sm:gap-3 sm:p-4`}>
+                <img src={comBase(`/icons/${i.icone}`)} alt="" className="h-10 w-10 shrink-0 rounded-xl sm:h-12 sm:w-12" />
+                <span className="w-full min-w-0 flex-1">
+                  <span className="flex items-start justify-between gap-1 text-sm font-bold leading-snug text-indigo-900 sm:text-base">
+                    <span className="min-w-0 break-words">{i.titulo}</span>
+                    <span aria-hidden className="hidden shrink-0 text-base text-indigo-400 transition group-hover:translate-x-1 sm:inline sm:text-lg">→</span>
                   </span>
-                  <span className="mt-1 block text-sm font-normal text-gray-600">{i.desc}</span>
+                  <span className="mt-1 hidden text-sm font-normal text-gray-600 sm:block">{i.desc}</span>
                 </span>
               </a>
             ))}

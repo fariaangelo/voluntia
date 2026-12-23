@@ -251,7 +251,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
         <>
           <section className={`${cartao} space-y-4`}>
             <h2 className={tituloSecao}>Cadastrar membro</h2>
-            <div className="inline-flex rounded-lg border border-gray-300 bg-gray-50 p-1" role="tablist" aria-label="Forma de cadastro">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-gray-300 bg-gray-50 p-1 sm:inline-flex" role="tablist" aria-label="Forma de cadastro">
               {botaoModo("direto", "Criar com senha")}
               {botaoModo("convite", "Convidar por e-mail")}
               {botaoModo("grupo", "Link para grupo")}
