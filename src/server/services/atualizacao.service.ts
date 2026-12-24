@@ -29,6 +29,8 @@ function versaoInstalada(): string {
     return "0.0.0";
   }
 }
+// Exportada: o rodapé (layout.tsx) mostra a mesma versão instalada.
+export { versaoInstalada };
 
 function numeros(v: string): number[] {
   return v.replace(/^v/i, "").split(/[.\-+]/).map((p) => Number.parseInt(p, 10) || 0);

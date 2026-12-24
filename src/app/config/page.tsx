@@ -39,12 +39,15 @@ export default function Config() {
   const [nomeIgreja, setNomeIgreja] = useState("");
   const [selecaoMembros, setSelecaoMembros] = useState<Record<string, string[]>>({});
   const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
+  const [versaoInstalada, setVersaoInstalada] = useState("");
 
-  // Aviso de versão nova (rota só responde para administrador; não-admin recebe 403 e nada aparece).
+  // Versão instalada + aviso de versão nova (rota só responde para administrador;
+  // não-admin recebe 403 e nada aparece).
   useEffect(() => {
     fetchApi("/api/atualizacao").then(async (r) => {
       if (!r.ok) return;
       const j = (await r.json().catch(() => ({}))) as { atual?: string; nova?: string | null; url?: string | null };
+      if (j.atual) setVersaoInstalada(j.atual);
       if (!j.nova) return;
       let vista = "";
       try { vista = localStorage.getItem("versao-ja-vista") ?? ""; } catch { /* sem localStorage */ }
@@ -139,7 +142,14 @@ export default function Config() {
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-indigo-900">Configurações</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold text-indigo-900">Configurações</h1>
+        {versaoInstalada && (
+          <span className={`${selo} bg-gray-100 text-gray-600`} title="Versão do Voluntia instalada neste servidor">
+            v{versaoInstalada}
+          </span>
+        )}
+      </div>
       {avisoVersao && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status">
           <p className="text-sm text-amber-900">

@@ -1,6 +1,7 @@
 import "./globals.css";
 import { comBase } from "@/lib/ui";
 import { prisma } from "@/lib/prisma";
+import { versaoInstalada } from "@/server/services/atualizacao.service";
 import MenuPrincipal from "./MenuPrincipal";
 import ServiceWorker from "./ServiceWorker";
 
@@ -43,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ServiceWorker />
         {children}
         <footer className="mx-auto w-full max-w-6xl px-4 pb-6 pt-2 text-center text-xs text-gray-500">
-          Desenvolvido por Ângelo Faria · Distribuído sob a licença{" "}
+          Voluntia <strong className="font-semibold text-gray-600">v{versaoInstalada()}</strong> · Desenvolvido por Ângelo Faria · Distribuído sob a licença{" "}
           <a className="underline hover:text-indigo-700" href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noreferrer">
             PolyForm Noncommercial 1.0.0
           </a>
