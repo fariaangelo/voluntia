@@ -40,10 +40,11 @@ export default function Home() {
   );
   const podeConfig = tem("config") || (ehLider && !bloqueados.includes("config"));
 
+  const temLouvores = tem("louvores");
   const itens = [
     { href: "/escalas", titulo: "Escalas", desc: "Cultos do mês, quem está escalado e suas confirmações.", icone: "voluntia-escalas.png" },
     { href: "/minhas-escalas", titulo: "Minhas escalas", desc: "Seus próximos cultos e os louvores de cada um, para ensaiar.", icone: "voluntia-minhas-escalas.png" },
-    { href: "/musicas", titulo: "Louvores", desc: "Repertório, cifras, letras, tom e links dos louvores.", icone: "voluntia-louvores.png" },
+    ...(temLouvores ? [{ href: "/musicas", titulo: "Louvores", desc: "Repertório, cifras, letras, tom e links dos louvores.", icone: "voluntia-louvores.png" }] : []),
     ...(tem("mais-usadas")
       ? [{ href: "/mais-usadas", titulo: "Louvores mais utilizados", desc: "Ranking dos louvores mais usados nos cultos.", icone: "voluntia-mais-usadas.png" }]
       : []),
