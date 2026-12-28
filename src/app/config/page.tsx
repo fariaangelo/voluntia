@@ -192,7 +192,7 @@ export default function Config() {
             {avisoVersao.url && (
               <>{" "}<a className="font-semibold underline" href={avisoVersao.url} target="_blank" rel="noreferrer">Ver o que mudou</a>.</>
             )}
-            {" "}Para atualizar, quem administra o servidor roda <code>git pull</code> e <code>docker compose up -d --build</code>.
+            {" "}Para atualizar, quem administra o servidor roda, na pasta do projeto: <code>git pull && docker compose up -d --build</code>.
           </p>
           <button className={botaoSecundario} onClick={dispensarVersao}>Agora não</button>
         </div>
