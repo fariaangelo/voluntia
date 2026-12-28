@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { HttpError } from "@/server/http";
 import { verificarAcesso } from "./tokens";
-import type { Contexto } from "./permissoes";
+import { RECURSOS, type Contexto, type Permissoes, type Recurso, type PapelGlobal } from "./permissoes";
 
 const ACCESS = "la_access";
 const REFRESH = "la_refresh";
@@ -38,6 +38,24 @@ export async function carregarContexto(usuarioId: string): Promise<Contexto> {
     include: { gruposMembro: true, areasMembro: true },
   });
   if (!u || !u.ativo) throw new HttpError(401, "Não autenticado.");
+  // Matriz de permissões da igreja: uma query por requisição, guardada no contexto.
+  // O ADMIN ignora a matriz (podeAcesso sempre devolve true), então nem busca.
+  const permissoes: Permissoes = new Map();
+  if (u.papelGlobal !== "ADMIN") {
+    const linhas = await prisma.permissao.findMany({
+      where: { igrejaId: u.igrejaId },
+      select: { recurso: true, papel: true, liberado: true },
+    });
+    for (const l of linhas) {
+      if (!RECURSOS.includes(l.recurso as Recurso)) continue;
+      let porPapel = permissoes.get(l.recurso as Recurso);
+      if (!porPapel) {
+        porPapel = new Map();
+        permissoes.set(l.recurso as Recurso, porPapel);
+      }
+      porPapel.set(l.papel as PapelGlobal, l.liberado);
+    }
+  }
   return {
     id: u.id,
     igrejaId: u.igrejaId,
@@ -46,6 +64,11 @@ export async function carregarContexto(usuarioId: string): Promise<Contexto> {
     apelido: u.apelido,
     telefone: u.telefone,
     papelGlobal: u.papelGlobal,
+    dataNascimento: u.dataNascimento ? u.dataNascimento.toISOString() : null,
+    endereco: u.endereco,
+    numero: u.numero,
+    bairro: u.bairro,
+    cidade: u.cidade,
     deveTrocarSenha: u.deveTrocarSenha,
     totpAtivo: u.totpAtivo,
     emailVerificado: u.emailVerificado,

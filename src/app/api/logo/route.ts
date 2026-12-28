@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { rota, lerJson } from "@/server/http";
 import { exigirUsuario } from "@/server/auth/session";
-import { exigir, podeAdministrar } from "@/server/auth/permissoes";
+import { exigir, podeAcesso } from "@/server/auth/permissoes";
 
 const corpo = z.object({
   logo: z.string().max(400_000, "Imagem grande demais").regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, "Imagem inválida").nullable(),
@@ -24,7 +24,7 @@ export const GET = rota(async () => {
 
 export const PUT = rota(async (req: Request) => {
   const ctx = await exigirUsuario();
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "logo"));
   await prisma.igreja.update({ where: { id: ctx.igrejaId }, data: corpo.parse(await lerJson(req)) });
   return Response.json({ ok: true });
 });

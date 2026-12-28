@@ -5,7 +5,7 @@ import { registrarAuditoria } from "@/server/audit";
 import { enviarEmail } from "@/server/mail/mailer";
 import { criarLimitador } from "@/server/auth/rate-limit";
 import { sha256Hex, tokenAleatorio } from "@/server/auth/tokens";
-import { exigir, podeAdministrar, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeGerirMembros, type Contexto } from "@/server/auth/permissoes";
 
 // Link de confirmação de conta: prova que o e-mail informado existe e é da pessoa.
 // Fica válido por 2 dias e serve uma vez; um novo pedido invalida o anterior.
@@ -84,7 +84,7 @@ export async function reenviarConfirmacaoPublica(emailBruto: string, ip: string)
 
 // Administração: reenviar para um membro específico (quando o e-mail não chegou).
 export async function reenviarConfirmacaoMembro(ctx: Contexto, id: string): Promise<{ enviado: boolean }> {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const alvo = await prisma.usuario.findFirst({
     where: { id, igrejaId: ctx.igrejaId },
     select: { id: true, nome: true, email: true, igrejaId: true, ativo: true, emailVerificado: true },
@@ -102,7 +102,7 @@ export async function reenviarConfirmacaoMembro(ctx: Contexto, id: string): Prom
 // Administração: confirma manualmente (fallback quando não há SMTP configurado,
 // ou quando o administrador tem certeza de que o e-mail é real).
 export async function confirmarEmailMembro(ctx: Contexto, id: string): Promise<{ ok: true }> {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const alterados = await prisma.usuario.updateMany({
     where: { id, igrejaId: ctx.igrejaId },
     data: { emailVerificado: true },

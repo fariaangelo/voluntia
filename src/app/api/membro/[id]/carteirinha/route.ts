@@ -4,7 +4,7 @@ import { rota } from "@/server/http";
 import { prisma } from "@/lib/prisma";
 import { exigirUsuario } from "@/server/auth/session";
 import { HttpError } from "@/server/http";
-import { ehAdmin } from "@/server/auth/permissoes";
+import { podeAcesso } from "@/server/auth/permissoes";
 
 type P = { params: Promise<{ id: string }> };
 
@@ -15,7 +15,7 @@ const segredo = () => new TextEncoder().encode(process.env.JWT_ACCESS_SECRET ?? 
 export const GET = rota(async (_req: Request, { params }: P) => {
   const ctx = await exigirUsuario();
   const id = (await params).id;
-  if (id !== ctx.id && !ehAdmin(ctx)) throw new HttpError(403, "Só a própria carteirinha ou de um administrador.");
+  if (id !== ctx.id && !podeAcesso(ctx, "carteirinha")) throw new HttpError(403, "Você não tem permissão para emitir a carteirinha de outro membro.");
   const usuario = await prisma.usuario.findFirst({
     where: { id, igrejaId: ctx.igrejaId },
     select: {

@@ -1,11 +1,13 @@
 import { rota } from "@/server/http";
 import { prisma } from "@/lib/prisma";
 import { exigirUsuario } from "@/server/auth/session";
+import { exigir, podeAcesso } from "@/server/auth/permissoes";
 
 // Aniversariantes do mês atual: membros ativos com data de nascimento cadastrada.
 // Só a relação (nome + dia) — sem WhatsApp, sem automação.
 export const GET = rota(async () => {
   const ctx = await exigirUsuario();
+  exigir(podeAcesso(ctx, "aniversariantes"), "Você não tem permissão para ver os aniversariantes.");
   const usuarios = await prisma.usuario.findMany({
     where: { igrejaId: ctx.igrejaId, ativo: true, preCadastro: false, dataNascimento: { not: null } },
     select: { nome: true, dataNascimento: true },

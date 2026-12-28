@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeGerirMembros, podeAcesso, ehAdmin, ehPastor, type Contexto } from "@/server/auth/permissoes";
 import { gerarSenhaTemporaria, hashSenha, rejeitarSeVazada, validarSenha, verificarSenha } from "@/server/auth/password";
 import { exigirEmailReal } from "@/server/auth/email";
 import { emailDeTeste, MENSAGEM_EMAIL_REAL } from "@/lib/email";
@@ -18,6 +18,9 @@ const telefone = z.string().trim().max(30).optional();
 const dataNasc = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data de nascimento inválida (AAAA-MM-DD)");
 const paraData = (iso: string) => new Date(`${iso}T12:00:00Z`); // meio-dia UTC: a data não desloca em nenhum fuso
 const endereco = z.string().trim().max(300);
+const numero = z.string().trim().max(20);
+const bairro = z.string().trim().max(120);
+const cidade = z.string().trim().max(120);
 const apelidoInput = z.string().trim().max(40).nullable().optional();
 const papel = z.enum(["ADMIN", "PASTOR", "LIDER_LOUVOR", "MEMBRO"]);
 
@@ -26,6 +29,9 @@ export const criarUsuarioSchema = z.object({
   senha: z.string().min(1).max(128),
   dataNascimento: dataNasc.optional(),
   endereco: endereco.optional(),
+  numero: numero.optional(),
+  bairro: bairro.optional(),
+  cidade: cidade.optional(),
 });
 // Pré-cadastro: só nome, papel, funções e grupos — sem e-mail real nem senha ainda.
 // A pessoa pode ser escalada desde já; ao se cadastrar, assume este mesmo registro.
@@ -43,6 +49,9 @@ export const atualizarUsuarioSchema = z.object({
   ativo: z.boolean().optional(),
   dataNascimento: dataNasc.nullable().optional(),
   endereco: endereco.nullable().optional(),
+  numero: numero.nullable().optional(),
+  bairro: bairro.nullable().optional(),
+  cidade: cidade.nullable().optional(),
   // Multifunções/grupos: quando presentes, substituem os vínculos atuais do membro.
   funcaoIds: z.array(z.string()).max(200).optional(),
   grupoIds: z.array(z.string()).max(100).optional(),
@@ -53,6 +62,11 @@ export const meuPerfilSchema = z.object({
   email: email.optional(),
   apelido: apelidoInput,
   telefone: z.string().trim().max(30).nullable().optional(),
+  dataNascimento: dataNasc.nullable().optional(),
+  endereco: endereco.nullable().optional(),
+  numero: numero.nullable().optional(),
+  bairro: bairro.nullable().optional(),
+  cidade: cidade.nullable().optional(),
 });
 
 // Telefone só com dígitos (login por telefone compara assim).
@@ -88,14 +102,14 @@ async function assertTelefoneLivre(igrejaId: string, tel: string | null, excluir
 }
 
 export async function listarUsuarios(ctx: Contexto) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   return prisma.usuario.findMany({
     where: { igrejaId: ctx.igrejaId },
     orderBy: [{ ativo: "desc" }, { nome: "asc" }],
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
       ativo: true, emailVerificado: true, preCadastro: true, deveTrocarSenha: true, ultimoLogin: true, criadoEm: true,
-      dataNascimento: true, endereco: true,
+      dataNascimento: true, endereco: true, numero: true, bairro: true, cidade: true,
       funcoes: { select: { funcaoId: true } },
       gruposMembro: { select: { grupoId: true, papel: true } },
     },
@@ -104,8 +118,11 @@ export async function listarUsuarios(ctx: Contexto) {
 
 // Cadastro direto pelo administrador (a pessoa recebe a senha dele e troca quando quiser).
 export async function criarUsuario(ctx: Contexto, dados: unknown) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const d = criarUsuarioSchema.parse(dados);
+  // Só o ADMIN cria conta ADMIN (o pastor gerencia membros, mas não distribui administrador).
+  if (!ehAdmin(ctx) && d.papelGlobal === "ADMIN")
+    throw new HttpError(403, "Só o administrador pode criar contas de administrador.");
   const erroSenha = validarSenha(d.senha, { email: d.email, nome: d.nome });
   if (erroSenha) throw new HttpError(400, erroSenha);
   await rejeitarSeVazada(d.senha);
@@ -120,6 +137,9 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
       telefone: tel, papelGlobal: d.papelGlobal,
       dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null,
       endereco: d.endereco ?? null,
+      numero: d.numero ?? null,
+      bairro: d.bairro ?? null,
+      cidade: d.cidade ?? null,
       senhaHash: await hashSenha(d.senha),
       emailVerificado: false, // confirmação por e-mail prova que o endereço existe
     },
@@ -139,8 +159,10 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
 // Gera um e-mail placeholder único (ninguém consegue logar nele); quando a pessoa se
 // cadastrar pelo convite/link com o mesmo nome, assume este registro sem duplicar.
 export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const d = preCadastroSchema.parse(dados);
+  if (!ehAdmin(ctx) && d.papelGlobal === "ADMIN")
+    throw new HttpError(403, "Só o administrador pode criar pré-cadastros de administrador.");
   const funcaoIds = [...new Set(d.funcaoIds ?? [])];
   const grupoIds = [...new Set(d.grupoIds ?? [])];
   if (funcaoIds.length
@@ -175,10 +197,13 @@ export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
 }
 
 export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const d = atualizarUsuarioSchema.parse(dados);
   const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
+  // Trava do pastor: não mexe em conta ADMIN e não promove ninguém a ADMIN.
+  if (!ehAdmin(ctx) && (alvo.papelGlobal === "ADMIN" || d.papelGlobal === "ADMIN"))
+    throw new HttpError(403, "Só o administrador pode alterar contas de administrador.");
 
   const vaiPerderGestor = alvo.papelGlobal === "ADMIN" && alvo.ativo
     && (d.papelGlobal === "MEMBRO" || d.ativo === false);
@@ -227,6 +252,9 @@ export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown
           ? { dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null }
           : {}),
         ...(d.endereco !== undefined ? { endereco: d.endereco } : {}),
+        ...(d.numero !== undefined ? { numero: d.numero } : {}),
+        ...(d.bairro !== undefined ? { bairro: d.bairro } : {}),
+        ...(d.cidade !== undefined ? { cidade: d.cidade } : {}),
       },
       select: { id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true, ativo: true, emailVerificado: true, deveTrocarSenha: true },
     });
@@ -283,9 +311,15 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
       ...(d.email !== undefined ? { email: d.email, ...(emailMudou ? { emailVerificado: false } : {}) } : {}),
       ...(apelidoNovo !== undefined ? { apelido: apelidoNovo } : {}),
       ...(telefoneNovo !== undefined ? { telefone: telefoneNovo } : {}),
+      ...(d.dataNascimento !== undefined ? { dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null } : {}),
+      ...(d.endereco !== undefined ? { endereco: d.endereco?.trim() || null } : {}),
+      ...(d.numero !== undefined ? { numero: d.numero?.trim() || null } : {}),
+      ...(d.bairro !== undefined ? { bairro: d.bairro?.trim() || null } : {}),
+      ...(d.cidade !== undefined ? { cidade: d.cidade?.trim() || null } : {}),
     },
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
+      dataNascimento: true, endereco: true, numero: true, bairro: true, cidade: true,
       ativo: true, deveTrocarSenha: true, emailVerificado: true,
     },
   });
@@ -306,10 +340,12 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
 // (funções, grupos, indisponibilidades, sessões). Escalas/regras vinculadas bloqueiam —
 // nesses casos o caminho é remover a pessoa das escalas/regras antes de excluir.
 export async function excluirUsuario(ctx: Contexto, id: string) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
   if (alvo.id === ctx.id) throw new HttpError(400, "Você não pode excluir a si mesmo.");
+  if (!ehAdmin(ctx) && alvo.papelGlobal === "ADMIN")
+    throw new HttpError(403, "Só o administrador pode excluir contas de administrador.");
   if (alvo.papelGlobal === "ADMIN" && alvo.ativo) {
     const adminsAtivos = await prisma.usuario.count({
       where: { igrejaId: ctx.igrejaId, papelGlobal: "ADMIN", ativo: true },
@@ -363,9 +399,11 @@ export async function excluirMinhaConta(ctx: Contexto, senha: string) {
 // (membros de teste/antigos): no primeiro login a troca é obrigatória.
 // A senha em claro é devolvida uma única vez, para o admin entregar à pessoa.
 export async function gerarSenhaTemporariaParaMembro(ctx: Contexto, id: string) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
+  if (!ehAdmin(ctx) && alvo.papelGlobal === "ADMIN")
+    throw new HttpError(403, "Só o administrador pode gerar senha de conta de administrador.");
   if (!alvo.ativo) throw new HttpError(400, "Ative o membro antes de gerar a senha temporária (senão ele não consegue entrar).");
   const senha = gerarSenhaTemporaria();
   await prisma.$transaction(async (tx) => {

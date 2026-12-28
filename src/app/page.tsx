@@ -7,6 +7,8 @@ import AvisoConfirmacao from "./AvisoConfirmacao";
 type Usuario = {
   nome: string; email: string; papelGlobal: string; deveTrocarSenha?: boolean;
   grupos?: Record<string, string>; areas?: Record<string, string>;
+  acessos?: string[];    // recursos que a matriz libera para este usuário
+  bloqueados?: string[]; // recursos que o admin desligou para o papel dele
 };
 type Aniversariante = { nome: string; dia: number; idade: number };
 
@@ -26,28 +28,36 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  // Matriz de permissões: cada atalho aparece só se o recurso está liberado ao usuário.
+  const acessos = usuario?.acessos ?? [];
+  const bloqueados = usuario?.bloqueados ?? [];
+  const tem = (recurso: string) => acessos.includes(recurso);
+  // Líder de grupo e coordenador abrem /config para ver as funções e grupos do seu escopo.
+  const ehLider = !!usuario && (
+    usuario.papelGlobal === "PASTOR" || usuario.papelGlobal === "LIDER_LOUVOR"
+    || Object.values(usuario.grupos ?? {}).includes("LIDER")
+    || Object.values(usuario.areas ?? {}).includes("COORDENADOR")
+  );
+  const podeConfig = tem("config") || (ehLider && !bloqueados.includes("config"));
+
   const itens = [
     { href: "/escalas", titulo: "Escalas", desc: "Cultos do mês, quem está escalado e suas confirmações.", icone: "voluntia-escalas.png" },
     { href: "/minhas-escalas", titulo: "Minhas escalas", desc: "Seus próximos cultos e os louvores de cada um, para ensaiar.", icone: "voluntia-minhas-escalas.png" },
     { href: "/musicas", titulo: "Louvores", desc: "Repertório, cifras, letras, tom e links dos louvores.", icone: "voluntia-louvores.png" },
-    { href: "/mais-usadas", titulo: "Louvores mais utilizados", desc: "Ranking dos louvores mais usados nos cultos.", icone: "voluntia-mais-usadas.png" },
+    ...(tem("mais-usadas")
+      ? [{ href: "/mais-usadas", titulo: "Louvores mais utilizados", desc: "Ranking dos louvores mais usados nos cultos.", icone: "voluntia-mais-usadas.png" }]
+      : []),
     { href: "/indisponibilidades", titulo: "Minhas indisponibilidades", desc: "Férias e ausências: nesses dias você não é escalado.", icone: "voluntia-indisponibilidades.png" },
     { href: "/carteirinha", titulo: "Carteirinha", desc: "Carteirinha digital com QR para conferência.", icone: "voluntia-ministerios.png" },
-    ...(usuario && ehGestorPapel(usuario.papelGlobal)
-      ? [
-          { href: "/membros", titulo: "Membros", desc: "Cadastrar pessoas, convites e acessos ao aplicativo.", icone: "voluntia-ministerios.png" },
-          { href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-ministerios.png" },
-          { href: "/config", titulo: "Configurações", desc: "Cultos, ministérios, funções, grupos e pessoas.", icone: "voluntia-configuracoes.png" },
-        ]
-      : usuario && (usuario.papelGlobal === "PASTOR" || usuario.papelGlobal === "LIDER_LOUVOR" || Object.values(usuario.grupos ?? {}).includes("LIDER") || Object.values(usuario.areas ?? {}).includes("COORDENADOR"))
-        ? [
-            // Pastor gerencia a Escola Bíblica junto com o admin (o atalho some para os demais papéis desta lista).
-            ...(usuario.papelGlobal === "PASTOR"
-              ? [{ href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-ministerios.png" }]
-              : []),
-            { href: "/config", titulo: "Configurações", desc: "Suas funções, grupos que você lidera e escalas de louvor.", icone: "voluntia-configuracoes.png" },
-          ]
-        : []),
+    ...(tem("membros")
+      ? [{ href: "/membros", titulo: "Membros", desc: "Cadastrar pessoas, convites e acessos ao aplicativo.", icone: "voluntia-ministerios.png" }]
+      : []),
+    ...(tem("escola-biblica")
+      ? [{ href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-ministerios.png" }]
+      : []),
+    ...(podeConfig
+      ? [{ href: "/config", titulo: "Configurações", desc: ehGestorPapel(usuario?.papelGlobal ?? "") ? "Cultos, ministérios, funções, grupos e pessoas." : "Suas funções, grupos que você lidera e escalas de louvor.", icone: "voluntia-configuracoes.png" }]
+      : []),
   ];
 
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date());
@@ -114,7 +124,7 @@ export default function Home() {
           </nav>
 
           {/* Aniversariantes do mês (some se vazio): relação simples, sem mensagem automática. */}
-          {aniversariantes.length > 0 && (
+          {tem("aniversariantes") && aniversariantes.length > 0 && (
             <section className={`${cartao} space-y-2`} aria-label="Aniversariantes do mês">
               <h2 className="text-lg font-bold text-indigo-900">🎂 Aniversariantes de {nomeMesCap}</h2>
               <ul className="grid gap-2 sm:grid-cols-2">

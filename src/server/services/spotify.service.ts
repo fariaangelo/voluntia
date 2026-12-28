@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, podeCadastrarMusica, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAcesso, podeCadastrarMusica, type Contexto } from "@/server/auth/permissoes";
 import { cifrarSegredo, descifrarSegredo } from "@/server/mail/mailer";
 import { artistaCombina, similarTitulo } from "@/lib/similaridade";
 
@@ -23,7 +23,7 @@ export const salvarSpotifySchema = z.object({
 });
 
 export async function obterSpotifyConfig(ctx: Contexto) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "spotify"));
   const cfg = await prisma.spotifyConfig.findUnique({ where: { igrejaId: ctx.igrejaId } });
   const clientId = cfg?.clientId ?? null;
   const temClientSecret = !!cfg?.clientSecretEnc;
@@ -38,7 +38,7 @@ export async function obterSpotifyConfig(ctx: Contexto) {
 const cacheToken = new Map<string, { token: string; expiraEm: number }>();
 
 export async function salvarSpotifyConfig(ctx: Contexto, dados: unknown) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "spotify"));
   const d = salvarSpotifySchema.parse(dados);
   const atual = await prisma.spotifyConfig.findUnique({ where: { igrejaId: ctx.igrejaId } });
   const clientId = d.clientId === undefined ? atual?.clientId ?? null : d.clientId || null;
@@ -213,7 +213,7 @@ export async function buscarSpotifyMusica(
 
 // Testa as credenciais salvas (token + uma busca simples).
 export async function testarSpotify(ctx: Contexto) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "spotify"));
   const params = new URLSearchParams({ q: "Grande é o Senhor", type: "track", limit: "1", market: "BR" });
   const dados = await buscarNoSpotify(ctx.igrejaId, params);
   const t = dados.tracks?.items?.[0];

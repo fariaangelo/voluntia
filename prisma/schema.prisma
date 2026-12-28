@@ -73,6 +73,7 @@ model Igreja {
   alunosEB        AlunoEB[]
   emailConfig EmailConfig?
   spotifyConfig SpotifyConfig?
+  permissoes  Permissao[]
   @@map("igrejas")
 }
 
@@ -91,7 +92,10 @@ model Usuario {
   papelGlobal     PapelGlobal @default(MEMBRO) @map("papel_global")
   ativo           Boolean     @default(true)
   dataNascimento  DateTime?   @db.Date @map("data_nascimento") // aniversariantes do mês na home (nullable p/ instalações existentes)
-  endereco        String?     @db.Text // endereço completo do membro (nullable)
+  endereco        String?     @db.Text // rua/logradouro do membro (nullable)
+  numero          String?     @db.Text // número (nullable)
+  bairro          String?     @db.Text // bairro (nullable)
+  cidade          String?     @db.Text // cidade (nullable)
   emailVerificado Boolean     @default(false) @map("email_verificado")
   preCadastro     Boolean     @default(false) @map("pre_cadastro") // criado pelo admin sem conta ainda (pode entrar em escalas)
   ultimoLogin     DateTime?   @map("ultimo_login")
@@ -582,4 +586,19 @@ model AulaEB {
   aluno    AlunoEB  @relation(fields: [alunoId], references: [id], onDelete: Cascade)
   @@unique([alunoId, dataAula])
   @@map("aulas_eb")
+}
+
+// ---------- Permissões (matriz recurso × papel, por igreja) ----------
+// Uma linha por recurso e papel liberado. Ausência de linha = comportamento padrão do código.
+model Permissao {
+  id          String   @id @default(cuid())
+  igrejaId    String   @map("igreja_id")
+  recurso     String // ex.: "membros", "escalas", "escola-biblica"
+  papel       String   @map("papel") // ADMIN | PASTOR | LIDER_LOUVOR | LIDER_GRUPO | COORDENADOR | MEMBRO
+  liberado    Boolean  @default(false)
+  atualizadaEm DateTime @default(now()) @updatedAt @map("atualizada_em")
+  igreja      Igreja   @relation(fields: [igrejaId], references: [id], onDelete: Cascade)
+  @@unique([igrejaId, recurso, papel])
+  @@index([igrejaId])
+  @@map("permissoes")
 }

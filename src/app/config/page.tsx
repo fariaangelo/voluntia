@@ -15,11 +15,36 @@ type Funcao = { id: string; nome: string; usuarios?: { usuarioId: string }[] };
 type Area = { id: string; nome: string; funcoes: Funcao[] };
 type Grupo = { id: string; nome: string; areaId: string; area?: { nome: string }; membros?: { usuarioId: string; papel: string }[] };
 type Usuario = { id: string; nome: string; email: string; ativo: boolean; funcoes: { funcaoId: string }[] };
+type Celula = { recurso: string; papel: string; liberado: boolean };
 type Dados = {
   igreja?: { nome: string; logo: string | null } | null;
   areas: Area[]; cultos: Culto[]; grupos: Grupo[]; usuarios: Usuario[];
   perfil?: { gestor: boolean; liderLouvor?: boolean; liderGrupos: string[]; coordenadorAreas: string[]; euId: string };
+  permissoes?: Celula[] | null; // matriz recurso × papel — só o ADMIN recebe
 };
+
+// Matriz de permissões: o que cada recurso controla e quem pode.
+const RECURSOS_UI: { id: string; nome: string; nota: string }[] = [
+  { id: "membros", nome: "Membros", nota: "Cadastrar, editar, excluir, gerar senha temporária e convidar." },
+  { id: "louvores", nome: "Louvores", nota: "Ver todos os louvores e gerir o cadastro (inclusive importação)." },
+  { id: "escalas", nome: "Escalas", nota: "Gerar as próximas semanas, criar e excluir cultos da programação." },
+  { id: "repertorio", nome: "Repertório", nota: "Montar o repertório dos cultos. Continua limitado aos grupos que a pessoa lidera." },
+  { id: "indisponibilidades", nome: "Indisponibilidades", nota: "Ver e marcar indisponibilidades de outros membros." },
+  { id: "config", nome: "Configurações", nota: "Acesso à tela /config: igreja, ministérios, grupos e cultos." },
+  { id: "email", nome: "E-mail", nota: "Configurar o e-mail de recuperação de senha." },
+  { id: "spotify", nome: "Spotify", nota: "Configurar a busca de links de louvores." },
+  { id: "logo", nome: "Logomarca", nota: "Trocar a logomarca da igreja." },
+  { id: "escola-biblica", nome: "Escola Bíblica", nota: "Alunos, séries, aulas e presença." },
+  { id: "carteirinha", nome: "Carteirinha", nota: "Emitir a carteirinha de outros membros (a própria sempre pode)." },
+  { id: "aniversariantes", nome: "Aniversariantes", nota: "Quadro de aniversariantes na página inicial." },
+  { id: "mais-usadas", nome: "Mais usadas", nota: "Tela /mais-usadas." },
+];
+const PAPEIS_UI = [
+  { id: "ADMIN", nome: "Admin" },
+  { id: "PASTOR", nome: "Pastor" },
+  { id: "LIDER_LOUVOR", nome: "Líder de louvor" },
+  { id: "MEMBRO", nome: "Membro" },
+];
 
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const NOVO: Culto = { nome: "", diaSemana: 0, hora: "19:30", modalidade: "PRESENCIAL", ativo: true, santaCeia: false, vagas: [], grupoIds: [] };
@@ -38,6 +63,7 @@ export default function Config() {
   const [editGrupo, setEditGrupo] = useState<{ id: string; nome: string }>();
   const [nomeIgreja, setNomeIgreja] = useState("");
   const [selecaoMembros, setSelecaoMembros] = useState<Record<string, string[]>>({});
+  const [matriz, setMatriz] = useState<Celula[]>([]);
   const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
   const [versaoInstalada, setVersaoInstalada] = useState("");
 
@@ -74,6 +100,9 @@ export default function Config() {
   useEffect(() => {
     if (dados?.igreja?.nome) setNomeIgreja(dados.igreja.nome);
   }, [dados?.igreja?.nome]);
+  useEffect(() => {
+    if (dados?.permissoes) setMatriz(dados.permissoes);
+  }, [dados?.permissoes]);
 
   async function enviar(corpo: object, chave?: string): Promise<boolean> {
     const r = await postJson("/api/config", corpo);
@@ -89,6 +118,12 @@ export default function Config() {
     await carregar();
     return true;
   }
+
+  function alternarPermissao(recurso: string, papel: string, marcado: boolean) {
+    setMatriz((m) => m.map((c) => (c.recurso === recurso && c.papel === papel ? { ...c, liberado: marcado } : c)));
+  }
+  const valorMatriz = (recurso: string, papel: string) =>
+    matriz.find((c) => c.recurso === recurso && c.papel === papel)?.liberado ?? false;
 
   async function excluir(corpo: object, rotuloItem: string) {
     if (window.confirm(`Excluir ${rotuloItem}? Esta ação não pode ser desfeita.`)) await enviar(corpo);
@@ -190,6 +225,54 @@ export default function Config() {
           }}>Salvar nome</button>
         </div>
         <Logo logo={dados?.igreja?.logo} />
+      </section>
+      )}
+
+      {/* ---------- Matriz de permissões (só o ADMIN recebe) ---------- */}
+      {dados?.permissoes && (
+      <section className="space-y-3">
+        <h2 className={tituloSecao}>Permissões</h2>
+        <p className="text-sm text-gray-600">
+          Marque o que cada papel pode acessar. O administrador é fixo e nunca se bloqueia.
+          O que está igual ao padrão não é gravado: sem alterações, tudo continua funcionando como hoje.
+        </p>
+        <div className="overflow-x-auto -mx-1 px-1">
+          <table className="w-full min-w-[36rem] text-sm">
+            <thead>
+              <tr className="border-b border-gray-200">
+                <th className="py-2 pr-3 text-left font-semibold text-gray-700">Recurso</th>
+                {PAPEIS_UI.map((p) => (
+                  <th key={p.id} className="w-20 px-1 py-2 text-center text-xs font-semibold uppercase text-gray-500">{p.nome}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {RECURSOS_UI.map((r) => (
+                <tr key={r.id} className="border-b border-gray-100 align-top">
+                  <td className="py-2 pr-3">
+                    <span className="font-semibold text-gray-800">{r.nome}</span>
+                    <span className="block text-xs leading-snug text-gray-500">{r.nota}</span>
+                  </td>
+                  {PAPEIS_UI.map((p) => (
+                    <td key={p.id} className="px-1 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer"
+                        aria-label={`${r.nome} — ${p.nome}`}
+                        disabled={p.id === "ADMIN"}
+                        checked={p.id === "ADMIN" ? true : valorMatriz(r.id, p.id)}
+                        onChange={(e) => alternarPermissao(r.id, p.id, e.target.checked)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <button className={botao} onClick={() => void enviar({ tipo: "permissoes", linhas: matriz })}>
+          Salvar permissões
+        </button>
       </section>
       )}
 

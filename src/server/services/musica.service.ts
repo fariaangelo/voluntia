@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, ehGestorOuPastor, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, podeAcesso, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
 import { preencherLinksAusentes, type LinksPreenchidos } from "@/server/services/buscar-links.service";
 import { bpmValido, normalizarChaveMusica } from "@/lib/importar-musica";
 import { normalizarNome } from "@/lib/normalizar-nome";
@@ -35,7 +35,7 @@ export const musicaSchema = z.object({
 // - MEMBRO: os que ele mesmo cadastrou, os marcados como publicado e os dos
 //   grupos que lidera (para montar repertório). Sem nenhum → lista vazia.
 function filtroVisibilidade(ctx: Contexto): Record<string, unknown> {
-  if (ehGestorOuPastor(ctx)) return {};
+  if (podeAcesso(ctx, "louvores")) return {};
   if (ehLiderLouvor(ctx))
     return { grupos: { some: { grupoId: { in: gruposLiderados(ctx) } } } }; // in [] → nada
   return {
@@ -51,7 +51,7 @@ type LouvorVisivel = { usuarioId: string | null; publicado: boolean; grupos: { g
 
 // Mesma regra de filtroVisibilidade, para uma música já carregada (detalhe/edição).
 function podeVerMusica(ctx: Contexto, m: LouvorVisivel): boolean {
-  if (ehGestorOuPastor(ctx)) return true;
+  if (podeAcesso(ctx, "louvores")) return true;
   const lideraAlgum = m.grupos.some((g) => ctx.grupos[g.grupoId] === "LIDER");
   if (ehLiderLouvor(ctx)) return lideraAlgum;
   return m.usuarioId === ctx.id || m.publicado || lideraAlgum;
@@ -233,7 +233,7 @@ const importacaoSchema = z.object({
 export async function importar(ctx: Contexto, dados: unknown) {
   // Importação em lote do HolyLyrics: somente administrador
   // (pastor e líder de louvor continuam criando/editando louvores um a um).
-  exigir(podeAdministrar(ctx), "Só o administrador pode importar louvores do HolyLyrics.");
+  exigir(podeGerirMusica(ctx), "Você não tem permissão para importar louvores.");
   const { modo, musicas } = importacaoSchema.parse(dados);
 
   const existentes = await prisma.musica.findMany({

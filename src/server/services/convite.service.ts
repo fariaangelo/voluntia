@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
 import { enviarEmail } from "@/server/mail/mailer";
-import { exigir, podeAdministrar, type Contexto, type PapelGlobal } from "@/server/auth/permissoes";
+import { exigir, podeGerirMembros, type Contexto, type PapelGlobal } from "@/server/auth/permissoes";
 import { hashSenha, validarSenha } from "@/server/auth/password";
 import { normalizarApelido } from "@/server/services/usuario.service";
 import { rejeitarSeVazada } from "@/server/auth/password";
@@ -16,7 +16,7 @@ import { enviarConfirmacao } from "@/server/services/confirmacao-email.service";
 export async function criarConvite(ctx: Contexto, emailBruto: string, _papelSolicitado?: PapelGlobal) {
   const papelGlobal: PapelGlobal = "MEMBRO";
   void _papelSolicitado;
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const email = emailBruto.trim().toLowerCase();
   exigirEmailReal(email);
   if (await prisma.usuario.findUnique({ where: { email } })) {

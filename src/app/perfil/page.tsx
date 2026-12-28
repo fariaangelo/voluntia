@@ -8,17 +8,26 @@ import { limparCacheOffline } from "@/lib/offline";
 
 type Usuario = {
   id: string; nome: string; email: string; apelido: string | null; telefone: string | null;
+  dataNascimento?: string | null; endereco?: string | null;
+  numero?: string | null; bairro?: string | null; cidade?: string | null;
   papelGlobal: string; deveTrocarSenha?: boolean; totpAtivo?: boolean; emailVerificado?: boolean;
 };
-type Form = { nome: string; email: string; apelido: string; telefone: string };
+type Form = { nome: string; email: string; apelido: string; telefone: string; dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string };
 
 const avisoOk = "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-800";
 const avisoErro = "rounded-lg border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-800";
 const avisoAten = "rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 font-semibold text-amber-800";
 
+// Carrega os dados do usuário no formulário (usado no carregamento e após salvar).
+const preencherForm = (u: Usuario): Form => ({
+  nome: u.nome ?? "", email: u.email ?? "", apelido: u.apelido ?? "", telefone: u.telefone ?? "",
+  dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "",
+  endereco: u.endereco ?? "", numero: u.numero ?? "", bairro: u.bairro ?? "", cidade: u.cidade ?? "",
+});
+
 export default function Perfil() {
   const [usuario, setUsuario] = useState<Usuario>();
-  const [form, setForm] = useState<Form>({ nome: "", email: "", apelido: "", telefone: "" });
+  const [form, setForm] = useState<Form>({ nome: "", email: "", apelido: "", telefone: "", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -40,7 +49,7 @@ export default function Perfil() {
       const u = j.usuario as Usuario | undefined;
       if (!u) return;
       setUsuario(u);
-      setForm({ nome: u.nome ?? "", email: u.email ?? "", apelido: u.apelido ?? "", telefone: u.telefone ?? "" });
+      setForm(preencherForm(u));
     });
   }, []);
 
@@ -55,6 +64,8 @@ export default function Perfil() {
         body: JSON.stringify({
           nome: form.nome.trim(), email: form.email.trim(),
           apelido: form.apelido.trim() || null, telefone: form.telefone.trim() || null,
+          dataNascimento: form.dataNascimento || null, endereco: form.endereco.trim() || null,
+          numero: form.numero.trim() || null, bairro: form.bairro.trim() || null, cidade: form.cidade.trim() || null,
         }),
       });
       const j = await r.json().catch(() => ({}));
@@ -64,7 +75,7 @@ export default function Perfil() {
         return;
       }
       setUsuario(j.usuario);
-      setForm({ nome: j.usuario.nome, email: j.usuario.email, apelido: j.usuario.apelido ?? "", telefone: j.usuario.telefone ?? "" });
+      setForm(preencherForm(j.usuario));
       setOk(true);
       if (j.usuario.emailVerificado === false)
         setMsg(j.usuario.confirmacaoEnviada === false
@@ -165,6 +176,35 @@ export default function Perfil() {
         {campoTexto("email", "E-mail (obrigatório, login)", "voce@igreja.com.br", "É por ele que você recupera a senha. Ao trocar, enviaremos um link de confirmação — o novo e-mail precisa ser real.")}
         {campoTexto("apelido", "Apelido (login)", "@seu.apelido", "3 a 30 letras, números, ponto, hífen ou underline. Sem espaços.")}
         {campoTexto("telefone", "Telefone (login)", "(11) 99999-0000", "Com DDD. Pode ser usado para entrar no app.")}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className={rotulo} htmlFor="perfil-data-nascimento">Data de nascimento</label>
+            <input id="perfil-data-nascimento" className={campo} type="date" value={form.dataNascimento}
+              onChange={(e) => setForm({ ...form, dataNascimento: e.target.value })} />
+            <p className="mt-1 text-sm text-gray-500">Só para os aniversariantes do mês na página inicial.</p>
+          </div>
+          <div>
+            <label className={rotulo} htmlFor="perfil-endereco">Endereço</label>
+            <input id="perfil-endereco" className={campo} placeholder="Rua ou avenida"
+              value={form.endereco} onChange={(e) => setForm({ ...form, endereco: e.target.value })} />
+          </div>
+          <div>
+            <label className={rotulo} htmlFor="perfil-numero">Número</label>
+            <input id="perfil-numero" className={campo} placeholder="123"
+              value={form.numero} onChange={(e) => setForm({ ...form, numero: e.target.value })} />
+          </div>
+          <div>
+            <label className={rotulo} htmlFor="perfil-bairro">Bairro</label>
+            <input id="perfil-bairro" className={campo} placeholder="Centro"
+              value={form.bairro} onChange={(e) => setForm({ ...form, bairro: e.target.value })} />
+          </div>
+          <div>
+            <label className={rotulo} htmlFor="perfil-cidade">Cidade</label>
+            <input id="perfil-cidade" className={campo} placeholder="Sua cidade"
+              value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} />
+            <p className="mt-1 text-sm text-gray-500">Endereço completo é opcional.</p>
+          </div>
+        </div>
         <button className={botao} disabled={salvando || !usuario} onClick={() => void salvarDados()}>
           {salvando ? "Salvando…" : "Salvar meus dados"}
         </button>

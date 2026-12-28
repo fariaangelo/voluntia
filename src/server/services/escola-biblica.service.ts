@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, ehGestorOuPastor, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAcesso, type Contexto } from "@/server/auth/permissoes";
 import { normalizarNome } from "@/lib/normalizar-nome";
 
 // Escola Bíblica: cadastro de alunos (atrelado aos pais, quando têm conta no app),
@@ -40,7 +40,7 @@ async function assertContaPai(ctx: Contexto, usuarioId: string | null) {
 }
 
 export async function listarAlunos(ctx: Contexto, serie?: string) {
-  exigir(ehGestorOuPastor(ctx), "Só administrador ou pastor acessa a Escola Bíblica.");
+  exigir(podeAcesso(ctx, "escola-biblica"), "Você não tem permissão para a Escola Bíblica.");
   const [alunos, contas, series] = await Promise.all([
     prisma.alunoEB.findMany({
       where: { igrejaId: ctx.igrejaId, ...(serie ? { serieEtario: serie } : {}) },
@@ -80,7 +80,7 @@ export async function listarAlunos(ctx: Contexto, serie?: string) {
 }
 
 export async function salvarAluno(ctx: Contexto, dados: unknown, id?: string) {
-  exigir(ehGestorOuPastor(ctx), "Só administrador ou pastor acessa a Escola Bíblica.");
+  exigir(podeAcesso(ctx, "escola-biblica"), "Você não tem permissão para a Escola Bíblica.");
   const d = alunoSchema.parse(dados);
   await assertContaPai(ctx, d.usuarioId);
   const aluno = id
@@ -98,7 +98,7 @@ export async function salvarAluno(ctx: Contexto, dados: unknown, id?: string) {
 }
 
 export async function excluirAluno(ctx: Contexto, id: string) {
-  exigir(ehGestorOuPastor(ctx), "Só administrador ou pastor acessa a Escola Bíblica.");
+  exigir(podeAcesso(ctx, "escola-biblica"), "Você não tem permissão para a Escola Bíblica.");
   const aluno = await prisma.alunoEB.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
   if (!aluno) throw new HttpError(404, "Aluno não encontrado.");
   await prisma.alunoEB.delete({ where: { id } }); // aulas em cascade
@@ -111,7 +111,7 @@ export async function excluirAluno(ctx: Contexto, id: string) {
 
 // Presença + nota do aluno na data informada (mesma data = atualiza o lançamento).
 export async function registrarAula(ctx: Contexto, dados: unknown) {
-  exigir(ehGestorOuPastor(ctx), "Só administrador ou pastor acessa a Escola Bíblica.");
+  exigir(podeAcesso(ctx, "escola-biblica"), "Você não tem permissão para a Escola Bíblica.");
   const d = aulaSchema.parse(dados);
   const aluno = await prisma.alunoEB.findFirst({
     where: { id: d.alunoId, igrejaId: ctx.igrejaId }, select: { id: true },
@@ -128,7 +128,7 @@ export async function registrarAula(ctx: Contexto, dados: unknown) {
 
 // Histórico de um aluno: aulas em ordem decrescente + resumo (presenças e média).
 export async function presencaAluno(ctx: Contexto, alunoId: string) {
-  exigir(ehGestorOuPastor(ctx), "Só administrador ou pastor acessa a Escola Bíblica.");
+  exigir(podeAcesso(ctx, "escola-biblica"), "Você não tem permissão para a Escola Bíblica.");
   const aluno = await prisma.alunoEB.findFirst({
     where: { id: alunoId, igrejaId: ctx.igrejaId },
     select: {

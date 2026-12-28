@@ -5,7 +5,10 @@ import { ehGestorPapel, comBase, BASE_PATH } from "@/lib/ui";
 import { fetchApi, postJson } from "@/lib/api-client";
 import { limparCacheOffline } from "@/lib/offline";
 
-type Perfil = { nome?: string; gestor: boolean; liderOuCoordenador: boolean } | null;
+type Perfil = {
+  nome?: string; gestor: boolean; liderOuCoordenador: boolean;
+  acessos?: string[]; bloqueados?: string[];
+} | null;
 type Igreja = { nome: string; temLogo: boolean } | null;
 
 const icone = {
@@ -68,6 +71,8 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
             u.papelGlobal === "PASTOR" ||
             Object.values(u.grupos ?? {}).includes("LIDER") ||
             Object.values(u.areas ?? {}).includes("COORDENADOR"),
+          acessos: u.acessos ?? [],
+          bloqueados: u.bloqueados ?? [],
         });
       })
       .catch(() => {})
@@ -114,18 +119,17 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
     { href: "/minhas-escalas", texto: "Minhas escalas", icone: "voluntia-minhas-escalas.png" },
     { href: "/musicas", texto: "Louvores", icone: "voluntia-louvores.png" },
   ];
+  // Matriz de permissões: o item aparece só se o recurso está liberado ao usuário.
+  const tem = (recurso: string) => (perfil?.acessos ?? []).includes(recurso);
+  const recursoBloqueado = (recurso: string) => (perfil?.bloqueados ?? []).includes(recurso);
+  // /config também é onde líder e coordenador veem os seus grupos e funções.
+  const podeConfig = tem("config") || (!!perfil?.liderOuCoordenador && !recursoBloqueado("config"));
   const secundarios = [
-    { href: "/mais-usadas", texto: "Mais utilizadas" },
+    ...(tem("mais-usadas") ? [{ href: "/mais-usadas", texto: "Mais utilizadas" }] : []),
     { href: "/indisponibilidades", texto: "Indisponibilidades" },
     { href: "/perfil", texto: "Meu perfil" },
-    ...(perfil?.gestor
-      ? [
-          { href: "/membros", texto: "Membros" },
-          { href: "/config", texto: "Configurações" },
-        ]
-      : perfil?.liderOuCoordenador
-        ? [{ href: "/config", texto: "Configurações" }]
-        : []),
+    ...(tem("membros") ? [{ href: "/membros", texto: "Membros" }] : []),
+    ...(podeConfig ? [{ href: "/config", texto: "Configurações" }] : []),
   ];
   const iniciais = (perfil?.nome ?? "")
     .trim().split(/\s+/).filter(Boolean)

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { rota, lerJson, HttpError } from "@/server/http";
 import { exigirUsuario } from "@/server/auth/session";
-import { podeAdministrar, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
+import { podeAcesso, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
 import { registrarAuditoria } from "@/server/audit";
 import { periodoValido } from "@/server/services/indisponibilidade";
 
@@ -17,7 +17,7 @@ const dia = (s: string) => new Date(`${s}T00:00:00Z`);
 
 // Quem pode mexer nos períodos de outra pessoa: gestor (ADMIN/PASTOR) ou líder de um grupo dela.
 async function podeGerirPeriodoDe(ctx: Contexto, usuarioId: string): Promise<boolean> {
-  if (podeAdministrar(ctx) || usuarioId === ctx.id) return true;
+  if (podeAcesso(ctx, "indisponibilidades") || usuarioId === ctx.id) return true;
   // Líder de louvor gerencia os membros de qualquer grupo de louvor.
   if (ehLiderLouvor(ctx)) {
     const vinculo = await prisma.grupoMembro.findFirst({ where: { usuarioId }, select: { grupoId: true } });
@@ -33,7 +33,7 @@ async function podeGerirPeriodoDe(ctx: Contexto, usuarioId: string): Promise<boo
 
 export const GET = rota(async () => {
   const ctx = await exigirUsuario();
-  const gestor = podeAdministrar(ctx);
+  const gestor = podeAcesso(ctx, "indisponibilidades");
   const liderados = ehLiderLouvor(ctx)
     ? (await prisma.grupo.findMany({ where: { area: { igrejaId: ctx.igrejaId } }, select: { id: true } })).map((g) => g.id)
     : gruposLiderados(ctx);

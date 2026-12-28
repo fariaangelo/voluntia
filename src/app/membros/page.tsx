@@ -11,16 +11,17 @@ type Usuario = {
   papelGlobal: string; ativo: boolean; deveTrocarSenha: boolean; ultimoLogin: string | null;
   emailVerificado?: boolean; preCadastro?: boolean;
   dataNascimento?: string | null; endereco?: string | null;
+  numero?: string | null; bairro?: string | null; cidade?: string | null;
   funcoes?: { funcaoId: string }[];
   gruposMembro?: { grupoId: string; papel: string }[];
 };
 type FuncaoCatalogo = { id: string; nome: string; areaId: string; area: { nome: string } };
 type GrupoCatalogo = { id: string; nome: string };
 type ConviteAberto = { id: string; criadoEm: string; expiraEm: string; usos: number };
-type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; papelGlobal: string; dataNascimento: string; endereco: string };
+type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; papelGlobal: string; dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string };
 type FormEdicao = {
   id: string; nome: string; email: string; apelido: string; telefone: string; papelGlobal: string; ativo: boolean;
-  dataNascimento: string; endereco: string;
+  dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string;
   funcaoIds: string[]; grupoIds: string[];
 };
 
@@ -47,7 +48,7 @@ export default function Membros() {
   const [erroPagina, setErroPagina] = useState("");
   const [modo, setModo] = useState<"direto" | "convite" | "grupo" | "pre">("direto");
   const [preForm, setPreForm] = useState({ nome: "", papelGlobal: "MEMBRO", funcaoIds: [] as string[], grupoIds: [] as string[] });
-  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "" });
+  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
   const [conviteEmail, setConviteEmail] = useState("");
   const [linkConvite, setLinkConvite] = useState("");
   const [diasGrupo, setDiasGrupo] = useState(15);
@@ -90,6 +91,7 @@ export default function Membros() {
         nome: novo.nome.trim(), email: novo.email.trim(), apelido: novo.apelido.trim() || undefined, telefone: novo.telefone.trim() || undefined,
         senha: novo.senha, papelGlobal: novo.papelGlobal,
         dataNascimento: novo.dataNascimento || undefined, endereco: novo.endereco.trim() || undefined,
+        numero: novo.numero.trim() || undefined, bairro: novo.bairro.trim() || undefined, cidade: novo.cidade.trim() || undefined,
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return falhar(Object.values(j.detalhes ?? {}).flat().join(". ") || j.erro || "Não foi possível cadastrar.");
@@ -100,7 +102,7 @@ export default function Membros() {
           : "Enviamos um link para ele(a) confirmar o e-mail. ") +
         "Entregue a senha a ele(a) (pode trocá-la depois em “Esqueci minha senha”).",
       );
-      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "" });
+      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
       await carregar();
     } finally { setEnviando(false); }
   }
@@ -166,6 +168,7 @@ export default function Membros() {
         nome: editando.nome.trim(), email: editando.email.trim(), apelido: editando.apelido.trim() || null, telefone: editando.telefone.trim() || null,
         papelGlobal: editando.papelGlobal, ativo: editando.ativo,
         dataNascimento: editando.dataNascimento || null, endereco: editando.endereco.trim() || null,
+        numero: editando.numero.trim() || null, bairro: editando.bairro.trim() || null, cidade: editando.cidade.trim() || null,
         funcaoIds: editando.funcaoIds, grupoIds: editando.grupoIds,
       }),
     });
@@ -296,8 +299,23 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                   </div>
                   <div className="sm:col-span-2">
                     <label className={rotulo} htmlFor="m-end">Endereço (opcional)</label>
-                    <input id="m-end" className={campo} placeholder="Rua, número, bairro, cidade"
+                    <input id="m-end" className={campo} placeholder="Rua ou avenida"
                       value={novo.endereco} onChange={(e) => setNovo({ ...novo, endereco: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className={rotulo} htmlFor="m-num">Número</label>
+                    <input id="m-num" className={campo} placeholder="123"
+                      value={novo.numero} onChange={(e) => setNovo({ ...novo, numero: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className={rotulo} htmlFor="m-bairro">Bairro</label>
+                    <input id="m-bairro" className={campo} placeholder="Centro"
+                      value={novo.bairro} onChange={(e) => setNovo({ ...novo, bairro: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={rotulo} htmlFor="m-cidade">Cidade</label>
+                    <input id="m-cidade" className={campo} placeholder="Sua cidade"
+                      value={novo.cidade} onChange={(e) => setNovo({ ...novo, cidade: e.target.value })} />
                   </div>
                   <div>
                     <label className={rotulo} htmlFor="m-papel">Tipo de acesso</label>
@@ -548,9 +566,27 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                           </div>
                           <div className="sm:col-span-2">
                             <label className={rotulo} htmlFor={`e-end-${u.id}`}>Endereço</label>
-                            <input id={`e-end-${u.id}`} className={campo} placeholder="Rua, número, bairro, cidade"
+                            <input id={`e-end-${u.id}`} className={campo} placeholder="Rua ou avenida"
                               value={editando.endereco}
                               onChange={(e) => setEditando({ ...editando, endereco: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className={rotulo} htmlFor={`e-num-${u.id}`}>Número</label>
+                            <input id={`e-num-${u.id}`} className={campo} placeholder="123"
+                              value={editando.numero}
+                              onChange={(e) => setEditando({ ...editando, numero: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className={rotulo} htmlFor={`e-bairro-${u.id}`}>Bairro</label>
+                            <input id={`e-bairro-${u.id}`} className={campo} placeholder="Centro"
+                              value={editando.bairro}
+                              onChange={(e) => setEditando({ ...editando, bairro: e.target.value })} />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className={rotulo} htmlFor={`e-cidade-${u.id}`}>Cidade</label>
+                            <input id={`e-cidade-${u.id}`} className={campo} placeholder="Sua cidade"
+                              value={editando.cidade}
+                              onChange={(e) => setEditando({ ...editando, cidade: e.target.value })} />
                           </div>
                         </div>
 
@@ -645,7 +681,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                         </div>
                         <div className="flex shrink-0 gap-1.5">
                           <button className={iconeBtn} title="Editar" aria-label={`Editar ${u.nome}`}
-                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
+                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", numero: u.numero ?? "", bairro: u.bairro ?? "", cidade: u.cidade ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
                             <IconeLapiz />
                           </button>
                           <button

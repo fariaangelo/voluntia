@@ -3,9 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { rota, lerJson, HttpError } from "@/server/http";
 import { exigirUsuario } from "@/server/auth/session";
 import {
-  exigir, podeAdministrar, podeGerirMusica, ehPastor, ehLiderLouvor, ehLiderDe, ehLiderDeAlgum, ehCoordenadorDe,
+  exigir, podeAdministrar, podeGerirMusica, ehAdmin, ehPastor, ehLiderLouvor, ehLiderDe, ehLiderDeAlgum, ehCoordenadorDe,
+  bloqueadoPelaMatriz,
   gruposLiderados, areasCoordenadas, type Contexto,
 } from "@/server/auth/permissoes";
+import { carregarMatriz, salvarMatriz, type CelulaMatriz } from "@/server/services/permissoes.service";
 import { registrarAuditoria } from "@/server/audit";
 import type { Prisma } from "@prisma/client";
 
@@ -56,6 +58,13 @@ const acao = z.discriminatedUnion("tipo", [
     grupoIds: z.array(z.string()).default([]),
   }),
   z.object({ tipo: z.literal("culto_excluir"), id: z.string() }),
+  // Matriz de permissões (recurso × papel): salva a inteira, só o ADMIN.
+  z.object({
+    tipo: z.literal("permissoes"),
+    linhas: z.array(z.object({
+      recurso: z.string().min(1).max(40), papel: z.string().min(1).max(30), liberado: z.boolean(),
+    })).min(1).max(300),
+  }),
 ]);
 
 // Gestor (ADMIN/PASTOR) faz tudo. Líder de grupo/coordenador só na(s) sua(s) área(s):
@@ -97,6 +106,9 @@ async function podeAgirNaConfig(ctx: Contexto, d: z.infer<typeof acao>): Promise
         && (modeloGrupos.some((g) => ehLiderDe(ctx, g.grupoId)) || (ehLiderLouvor(ctx) && modeloGrupos.length > 0))
         && (await liderOuCoordenadorDaArea(ctx, funcao.areaId));
     }
+    case "permissoes":
+      // A matriz decide quem é administrador: só o ADMIN pode alterá-la.
+      return ehAdmin(ctx);
     case "regra_excluir": {
       const regra = await prisma.regraEscala.findFirst({
         where: { id: d.id },
@@ -114,7 +126,14 @@ async function podeAgirNaConfig(ctx: Contexto, d: z.infer<typeof acao>): Promise
 export const GET = rota(async () => {
   const ctx = await exigirUsuario();
   const gestor = podeAdministrar(ctx);
-  exigir(gestor || ehPastor(ctx) || ehLiderLouvor(ctx) || ehLiderDeAlgum(ctx) || areasCoordenadas(ctx).length > 0);
+  exigir(
+    gestor ||
+    // Líder/coordenador (e pastor) abrem a tela para ver os seus grupos e funções —
+    // a menos que o administrador tenha bloqueado o recurso "config" para o papel.
+    (!bloqueadoPelaMatriz(ctx, "config")
+      && (ehPastor(ctx) || ehLiderLouvor(ctx) || ehLiderDeAlgum(ctx) || areasCoordenadas(ctx).length > 0)),
+    "Você não tem permissão para abrir as configurações.",
+  );
   const { igrejaId } = ctx;
   const [igreja, areas, cultos, grupos, usuarios, regras, indisponibilidades] = await Promise.all([
     prisma.igreja.findUnique({ where: { id: igrejaId }, select: { nome: true, logo: true } }),
@@ -162,6 +181,8 @@ export const GET = rota(async () => {
     const idsPermitidos = new Set([ctx.id, ...membrosDosGrupos.map((m) => m.usuarioId)]);
     indisponiveisVisiveis = indisponibilidades.filter((p) => idsPermitidos.has(p.usuario.id));
   }
+  // Matriz de permissões: só o ADMIN vê (e altera) — é ela que define quem é gestor.
+  const permissoes = ehAdmin(ctx) ? await carregarMatriz(ctx) : null;
   const perfil = {
     gestor,
     podeGerirMusica: podeGerirMusica(ctx),
@@ -171,7 +192,7 @@ export const GET = rota(async () => {
     euId: ctx.id,
   };
   return Response.json({
-    igreja, areas, cultos, grupos, regras, perfil,
+    igreja, areas, cultos, grupos, regras, perfil, permissoes,
     usuarios: gestor ? usuarios : usuarios.map((u) => ({ ...u, email: "" })),
     indisponibilidades: indisponiveisVisiveis,
   });
@@ -185,6 +206,10 @@ export const POST = rota(async (req: Request) => {
     await podeAgirNaConfig(ctx, d),
     "Seu perfil só pode alterar as funções e escalas dos grupos/áreas que você lidera.",
   );
+  if (d.tipo === "permissoes") {
+    await salvarMatriz(ctx, d.linhas as CelulaMatriz[]);
+    return Response.json({ ok: true });
+  }
   let id: string;
   let detalhes: Prisma.InputJsonObject | undefined;
 

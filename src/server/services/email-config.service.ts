@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAcesso, type Contexto } from "@/server/auth/permissoes";
 import { cifrarSegredo, enviarEmail } from "@/server/mail/mailer";
 
 // Senha em branco = manter a salva; null = limpar. Nunca devolvemos a senha.
@@ -30,7 +30,7 @@ function baseDe(d: DadosEmail) {
 }
 
 export async function obterEmailConfig(ctx: Contexto) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "email"));
   const cfg = await prisma.emailConfig.findUnique({ where: { igrejaId: ctx.igrejaId } });
   return {
     smtpHost: cfg?.smtpHost ?? null, smtpPort: cfg?.smtpPort ?? 587, smtpSecure: cfg?.smtpSecure ?? false,
@@ -40,7 +40,7 @@ export async function obterEmailConfig(ctx: Contexto) {
 }
 
 export async function salvarEmailConfig(ctx: Contexto, dados: unknown) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "email"));
   const d = salvarEmailSchema.parse(dados);
   const atual = await prisma.emailConfig.findUnique({ where: { igrejaId: ctx.igrejaId } });
   const senhas = (valor: string | null | undefined, encAtual: string | null | undefined) =>
@@ -64,7 +64,7 @@ export async function salvarEmailConfig(ctx: Contexto, dados: unknown) {
 }
 
 export async function enviarEmailTeste(ctx: Contexto, paraBruto: string) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "email"));
   const para = paraBruto.trim().toLowerCase();
   if (!para.includes("@")) throw new HttpError(400, "Informe um e-mail válido para o teste.");
   const cfg = await prisma.emailConfig.findUnique({ where: { igrejaId: ctx.igrejaId } });

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeGerirMembros, type Contexto } from "@/server/auth/permissoes";
 import { hashSenha, validarSenha, rejeitarSeVazada } from "@/server/auth/password";
 import { normalizarApelido } from "@/server/services/usuario.service";
 import { sha256Hex, tokenAleatorio } from "@/server/auth/tokens";
@@ -15,7 +15,7 @@ import { enviarConfirmacao } from "@/server/services/confirmacao-email.service";
 const MAX_DIAS = 90;
 
 export async function criarConviteAberto(ctx: Contexto, diasSolicitados?: number) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const dias = Math.min(MAX_DIAS, Math.max(1, Math.trunc(diasSolicitados ?? env().CONVITE_TTL_DIAS)));
   const token = tokenAleatorio();
   const expiraEm = new Date(Date.now() + dias * 86_400_000);
@@ -41,7 +41,7 @@ export async function criarConviteAberto(ctx: Contexto, diasSolicitados?: number
 
 // Links abertos ainda válidos (o link em si só é exibido na criação, pois o token é guardado em hash).
 export async function listarConvitesAbertos(ctx: Contexto) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   return prisma.conviteAberto.findMany({
     where: { igrejaId: ctx.igrejaId, revogadoEm: null, expiraEm: { gt: new Date() } },
     orderBy: { criadoEm: "desc" },
@@ -50,7 +50,7 @@ export async function listarConvitesAbertos(ctx: Contexto) {
 }
 
 export async function revogarConviteAberto(ctx: Contexto, id: string) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeGerirMembros(ctx));
   const alterados = await prisma.conviteAberto.updateMany({
     where: { id, igrejaId: ctx.igrejaId, revogadoEm: null },
     data: { revogadoEm: new Date() },

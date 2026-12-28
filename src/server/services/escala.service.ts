@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import {
-  exigir, podeAdministrar, ehPastor, ehLiderLouvor, podeEscalarArea, podeResponderEscala, ehLiderDe,
+  exigir, podeAdministrar, podeAcesso, ehPastor, ehLiderLouvor, podeEscalarArea, podeResponderEscala, ehLiderDe,
   type Contexto,
 } from "@/server/auth/permissoes";
 import { registrarAuditoria } from "@/server/audit";
@@ -47,7 +47,7 @@ function montarEscalasAutomaticas(
 }
 
 export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Date()) {
-  exigir(podeAdministrar(ctx));
+  exigir(podeAcesso(ctx, "escalas"));
   const janela = janelaProximas4Semanas(agora);
   const modelos = await prisma.cultoModelo.findMany({
     where: { igrejaId: ctx.igrejaId, ativo: true },
@@ -424,7 +424,7 @@ export async function criarEventoAvulso(
     local?: string | null; linkTransmissao?: string | null; observacoes?: string | null;
   },
 ) {
-  exigir(podeAdministrar(ctx), "Só o administrador pode cadastrar cultos na programação.");
+  exigir(podeAcesso(ctx, "escalas"), "Você não tem permissão para cadastrar cultos na programação.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dados.hora))
     throw new HttpError(400, "Data ou horário inválidos.");
   const dataHora = new Date(`${dados.data}T${dados.hora}:00-03:00`);
@@ -496,7 +496,7 @@ export async function criarEventoAvulso(
 // Exclui um culto da programação (cancelamento lógico): ele sai da tela e a
 // geração não o recria na data prevista. Só o administrador.
 export async function excluirEventoProgramacao(ctx: Contexto, eventoId: string) {
-  exigir(podeAdministrar(ctx), "Só o administrador pode excluir cultos da programação.");
+  exigir(podeAcesso(ctx, "escalas"), "Você não tem permissão para excluir cultos da programação.");
   const evento = await prisma.evento.findFirst({ where: { id: eventoId, igrejaId: ctx.igrejaId, cancelado: false } });
   if (!evento) throw new HttpError(404, "Culto não encontrado.");
   const excluido = await prisma.evento.update({
