@@ -74,6 +74,7 @@ export async function carregarContexto(usuarioId: string): Promise<Contexto> {
     emailVerificado: u.emailVerificado,
     grupos: Object.fromEntries(u.gruposMembro.map((g) => [g.grupoId, g.papel])),
     areas: Object.fromEntries(u.areasMembro.map((a) => [a.areaId, a.papel])),
+    permissoes,
   };
 }
 

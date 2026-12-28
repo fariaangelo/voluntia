@@ -9,3 +9,7 @@ node_modules/
 tsconfig.tsbuildinfo
 .vercel/
 coverage/
+
+# arquivos locais que não devem ir para o repositório
+tmp-prompt.mjs
+docs/video/voluntia-apresentacao.mp4
