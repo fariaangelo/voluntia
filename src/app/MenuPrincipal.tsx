@@ -113,15 +113,15 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
   const ativo = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
+  // Matriz de permissões: o item aparece só se o recurso está liberado ao usuário.
+  const tem = (recurso: string) => (perfil?.acessos ?? []).includes(recurso);
+  const recursoBloqueado = (recurso: string) => (perfil?.bloqueados ?? []).includes(recurso);
   const principais = [
     { href: "/", texto: "Início", icone: "voluntia-icone-192.png" },
     { href: "/escalas", texto: "Escalas", icone: "voluntia-escalas.png" },
     { href: "/minhas-escalas", texto: "Minhas escalas", icone: "voluntia-minhas-escalas.png" },
-    { href: "/musicas", texto: "Louvores", icone: "voluntia-louvores.png" },
+    ...(tem("louvores") ? [{ href: "/musicas", texto: "Louvores", icone: "voluntia-louvores.png" }] : []),
   ];
-  // Matriz de permissões: o item aparece só se o recurso está liberado ao usuário.
-  const tem = (recurso: string) => (perfil?.acessos ?? []).includes(recurso);
-  const recursoBloqueado = (recurso: string) => (perfil?.bloqueados ?? []).includes(recurso);
   // /config também é onde líder e coordenador veem os seus grupos e funções.
   const podeConfig = tem("config") || (!!perfil?.liderOuCoordenador && !recursoBloqueado("config"));
   const secundarios = [
@@ -229,7 +229,7 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
           {/* Mobile: navegação inferior fixa, ao alcance do polegar. */}
           <nav aria-label="Navegação principal" className="nav-inferior fixed inset-x-0 bottom-0 z-30 md:hidden"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-            <div className="mx-auto grid max-w-lg grid-cols-4">
+            <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${principais.length}, minmax(0, 1fr))` }}>
               {principais.map((i) => (
                 <a key={i.href} href={comBase(i.href)}
                   aria-current={ativo(i.href) ? "page" : undefined}

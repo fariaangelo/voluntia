@@ -12,7 +12,7 @@ type Item = {
 export default function Musicas() {
   const [busca, setBusca] = useState("");
   const [arquivadas, setArquivadas] = useState(false);
-  const [dados, setDados] = useState<{ musicas: Item[]; podeEditar: boolean; gestor?: boolean }>();
+  const [dados, setDados] = useState<{ musicas: Item[]; podeEditar: boolean; gestor?: boolean; podeMaisUsadas?: boolean }>();
   const [erro, setErro] = useState("");
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [modo, setModo] = useState<"pular" | "atualizar">("pular");
@@ -81,7 +81,9 @@ export default function Musicas() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold">Louvores</h1>
         <div className="flex gap-2">
-          <a href={comBase("/mais-usadas")} className={`${botaoSecundario} inline-block`}>Mais utilizadas</a>
+          {dados?.podeMaisUsadas && (
+            <a href={comBase("/mais-usadas")} className={`${botaoSecundario} inline-block`}>Mais utilizadas</a>
+          )}
           {dados?.podeEditar && (
             <a href={comBase("/musicas/nova")} className={`${botao} inline-block`}>Novo louvor</a>
           )}

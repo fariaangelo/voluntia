@@ -77,8 +77,9 @@ function liberadoPorPadrao(c: Contexto, r: Recurso): boolean {
       return ehGestorOuPastor(c);
     case "repertorio":
     case "aniversariantes":
-    case "mais-usadas":
       return true;
+    case "mais-usadas":
+      return ehGestorOuPastor(c) || ehLiderLouvor(c);
   }
 }
 
