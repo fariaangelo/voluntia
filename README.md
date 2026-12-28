@@ -130,6 +130,13 @@ domínios de exemplo/teste são recusados. Gestores (administrador/pastor) devem
   Confirmação/recusa **somente pelo próprio escalado**, com motivo opcional na recusa.
 - **Minhas escalas (`/minhas-escalas`)** — próximos cultos do membro, com suas funções/status
   e os louvores de cada grupo para ensaiar (letra/cifra no detalhe do louvor).
+- **Notificações de escala** — quem é escalado, removido ou tem o culto alterado/cancelado
+  recebe um aviso no app (sino no cabeçalho, com contador de não lidas e opção de marcar
+  como lida) e um e-mail se o SMTP estiver configurado (sem SMTP, o e-mail fica só no log,
+  como os demais). Um lembrete é enviado 1 dia antes para escalas pendentes/confirmadas de
+  cultos nas próximas 24h, sem repetir o mesmo lembrete (chave única por escala). A
+  verificação roda a cada 30 minutos dentro do próprio processo do app. Avisos no app em
+  `GET /api/notificacoes`; marcar como lido com `POST /api/notificacoes`.
 - **Buscar letra ou cifra** — no topo do cadastro do louvor, **título + artista** ao lado do
   botão **Buscar tudo automaticamente**, que preenche de uma vez **cifra, letra, tom, link do
   YouTube e link do Spotify** (só o que estiver em branco; o YouTube é buscado na busca de

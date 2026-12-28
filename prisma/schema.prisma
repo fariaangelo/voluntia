@@ -43,6 +43,8 @@ enum TipoAnexo {
 enum CanalNotificacao {
   WEB_PUSH
   WHATSAPP
+  APP
+  EMAIL
 }
 enum StatusNotificacao {
   PENDENTE
@@ -529,8 +531,11 @@ model Notificacao {
   status       StatusNotificacao @default(PENDENTE)
   tentativas   Int               @default(0)
   enviadaEm    DateTime?         @map("enviada_em")
+  lidaEm       DateTime?         @map("lida_em") // aviso no app lido pelo usuário
+  chave        String?           @unique // deduplicação (ex.: lembrete-escala:<id>)
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   @@index([status, agendadaPara])
+  @@index([usuarioId, canal, lidaEm])
   @@map("notificacoes")
 }
 

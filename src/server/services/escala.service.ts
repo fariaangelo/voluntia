@@ -11,6 +11,10 @@ import { dataLocalISO, janelaProximas4Semanas } from "@/lib/janela-escalas";
 import { ehFuncaoVocal } from "@/lib/vocal";
 import { normalizarNome } from "@/lib/normalizar-nome";
 import type { ModalidadeCulto } from "@/lib/modalidade";
+import {
+  notificarEscalaAtribuida, notificarEscalaRemovida, notificarEscalaAlterada,
+  notificarEscalaCancelada, notificarEscalasGeradas,
+} from "./notificacao.service";
 
 type VagaModeloAuto = {
   funcaoId: string; quantidade: number; ativaPorPadrao: boolean;
@@ -73,6 +77,7 @@ export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Dat
 
   let criados = 0;
   let vagasAdicionadas = 0;
+  const avisosGerados: { usuarioId: string; titulo: string; dataHora: Date; funcaoNome: string }[] = [];
   for (const iso of janela.datas) {
     const data = new Date(`${iso}T00:00:00Z`);
     for (const m of modelos.filter((x) => x.diaSemana === data.getUTCDay())) {
@@ -109,6 +114,13 @@ export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Dat
       }
 
       const escalas = montarEscalasAutomaticas(m.vagas, m.regras, m.grupos.map((g) => g.grupoId), data, iso, periodos);
+      const nomesFuncao = new Map(m.vagas.map((v) => [v.funcaoId, v.funcao.nome]));
+      for (const e of escalas) {
+        avisosGerados.push({
+          usuarioId: e.usuarioId, titulo: m.nome, dataHora,
+          funcaoNome: nomesFuncao.get(e.funcaoId) ?? "Escala",
+        });
+      }
       await prisma.evento.create({
         data: {
           igrejaId: ctx.igrejaId, modeloId: m.id, titulo: m.nome, dataHora,
@@ -125,6 +137,7 @@ export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Dat
     usuarioId: ctx.id, entidade: "escala", entidadeId: `${janela.inicioISO}..${janela.fimISO}`,
     acao: "gerar_proximas_4_semanas", detalhes: { criados, vagasAdicionadas, inicio: janela.inicioISO, fim: janela.fimISO },
   });
+  await notificarEscalasGeradas(ctx.igrejaId, avisosGerados);
   return { criados, vagasAdicionadas, inicio: janela.inicioISO, fim: janela.fimISO };
 }
 
@@ -290,6 +303,12 @@ export async function atribuir(
     usuarioId: ctx.id, entidade: "escala", entidadeId: escala.id, acao: "atribuir",
     detalhes: { eventoId: evento.id, escaladoId: usuario.id, funcaoId: vaga.funcaoId, grupoId },
   });
+  await notificarEscalaAtribuida(ctx.igrejaId, {
+    usuario,
+    evento: { titulo: evento.titulo, dataHora: evento.dataHora },
+    funcaoNome: vaga.funcao.nome,
+    grupoNome: escala.grupo?.nome ?? null,
+  });
   return escala;
 }
 
@@ -411,6 +430,22 @@ export async function editarEvento(
     usuarioId: ctx.id, entidade: "evento", entidadeId: evento.id, acao: "editar",
     detalhes: { de: evento.dataHora.toISOString(), para: dataHora.toISOString(), santaCeia: atualizado.santaCeia },
   });
+  const mudou = evento.dataHora.getTime() !== dataHora.getTime()
+    || evento.titulo !== atualizado.titulo
+    || evento.santaCeia !== atualizado.santaCeia
+    || evento.modalidade !== atualizado.modalidade
+    || evento.local !== atualizado.local
+    || evento.linkTransmissao !== atualizado.linkTransmissao
+    || evento.observacoes !== atualizado.observacoes;
+  if (mudou) {
+    const escalados = await prisma.escala.findMany({
+      where: { eventoId: evento.id },
+      select: { usuario: { select: { id: true, email: true, ativo: true, preCadastro: true } } },
+    });
+    const usuarios = [...new Map(escalados.map((e) => [e.usuario.id, e.usuario])).values()];
+    if (usuarios.length)
+      await notificarEscalaAlterada(evento.igrejaId, usuarios, { titulo: atualizado.titulo, dataHora: atualizado.dataHora }, evento.dataHora);
+  }
   return atualizado;
 }
 
@@ -490,6 +525,11 @@ export async function criarEventoAvulso(
     usuarioId: ctx.id, entidade: "evento", entidadeId: evento.id, acao: "criar_avulso",
     detalhes: { modeloId: modelo.id, dataHora: evento.dataHora.toISOString(), santaCeia: evento.santaCeia },
   });
+  const nomesFuncao = new Map(modelo.vagas.map((v) => [v.funcaoId, v.funcao.nome]));
+  await notificarEscalasGeradas(ctx.igrejaId, escalas.map((e) => ({
+    usuarioId: e.usuarioId, titulo: evento.titulo, dataHora: evento.dataHora,
+    funcaoNome: nomesFuncao.get(e.funcaoId) ?? "Escala",
+  })));
   return evento;
 }
 
@@ -499,6 +539,11 @@ export async function excluirEventoProgramacao(ctx: Contexto, eventoId: string) 
   exigir(podeAcesso(ctx, "escalas"), "Você não tem permissão para excluir cultos da programação.");
   const evento = await prisma.evento.findFirst({ where: { id: eventoId, igrejaId: ctx.igrejaId, cancelado: false } });
   if (!evento) throw new HttpError(404, "Culto não encontrado.");
+  const escalados = await prisma.escala.findMany({
+    where: { eventoId: evento.id },
+    select: { usuario: { select: { id: true, email: true, ativo: true, preCadastro: true } } },
+  });
+  const usuarios = [...new Map(escalados.map((e) => [e.usuario.id, e.usuario])).values()];
   const excluido = await prisma.evento.update({
     where: { id: evento.id },
     data: { cancelado: true },
@@ -508,13 +553,19 @@ export async function excluirEventoProgramacao(ctx: Contexto, eventoId: string) 
     usuarioId: ctx.id, entidade: "evento", entidadeId: evento.id, acao: "excluir_programacao",
     detalhes: { titulo: evento.titulo, dataHora: evento.dataHora.toISOString(), dataPrevista: evento.dataPrevista.toISOString().slice(0, 10) },
   });
+  if (usuarios.length)
+    await notificarEscalaCancelada(evento.igrejaId, usuarios, { titulo: evento.titulo, dataHora: evento.dataHora });
   return excluido;
 }
 
 export async function remover(ctx: Contexto, escalaId: string) {
   const escala = await prisma.escala.findFirst({
     where: { id: escalaId, evento: { igrejaId: ctx.igrejaId } },
-    include: { evento: { include: { grupos: true } }, funcao: true },
+    include: {
+      evento: { include: { grupos: true } }, funcao: true,
+      grupo: { select: { nome: true } },
+      usuario: { select: { id: true, email: true, ativo: true, preCadastro: true } },
+    },
   });
   if (!escala) throw new HttpError(404, "Escala não encontrada.");
   const gruposParaPermissao = ehFuncaoVocal(escala.funcao.nome) && escala.grupoId
@@ -523,6 +574,12 @@ export async function remover(ctx: Contexto, escalaId: string) {
   await exigirPodeEscalar(ctx, escala.funcao.areaId, gruposParaPermissao);
   await prisma.escala.delete({ where: { id: escala.id } });
   await registrarAuditoria({ usuarioId: ctx.id, entidade: "escala", entidadeId: escala.id, acao: "remover" });
+  await notificarEscalaRemovida(ctx.igrejaId, {
+    usuario: escala.usuario,
+    evento: { titulo: escala.evento.titulo, dataHora: escala.evento.dataHora },
+    funcaoNome: escala.funcao.nome,
+    grupoNome: escala.grupo?.nome ?? null,
+  });
   return { id: escala.id };
 }
 
