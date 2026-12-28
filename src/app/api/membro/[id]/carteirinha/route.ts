@@ -1,0 +1,47 @@
+import QRCode from "qrcode";
+import { SignJWT } from "jose";
+import { rota } from "@/server/http";
+import { prisma } from "@/lib/prisma";
+import { exigirUsuario } from "@/server/auth/session";
+import { HttpError } from "@/server/http";
+import { ehAdmin } from "@/server/auth/permissoes";
+
+type P = { params: Promise<{ id: string }> };
+
+const segredo = () => new TextEncoder().encode(process.env.JWT_ACCESS_SECRET ?? "voluntia");
+
+// Carteirinha digital: dados do membro + QR com token assinado (1 ano).
+// Próprio membro ou ADMIN podem emitir.
+export const GET = rota(async (_req: Request, { params }: P) => {
+  const ctx = await exigirUsuario();
+  const id = (await params).id;
+  if (id !== ctx.id && !ehAdmin(ctx)) throw new HttpError(403, "Só a própria carteirinha ou de um administrador.");
+  const usuario = await prisma.usuario.findFirst({
+    where: { id, igrejaId: ctx.igrejaId },
+    select: {
+      id: true, nome: true, papelGlobal: true, ativo: true,
+      igreja: { select: { nome: true, logo: true } },
+    },
+  });
+  if (!usuario) throw new HttpError(404, "Membro não encontrado.");
+  const token = await new SignJWT({ igrejaId: ctx.igrejaId })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(usuario.id)
+    .setIssuedAt()
+    .setExpirationTime("365d")
+    .sign(segredo());
+  const texto = `Voluntia|${usuario.igreja.nome}|${usuario.nome}|${usuario.papelGlobal}|${token}`;
+  const qr = await QRCode.toDataURL(texto, { width: 360, margin: 1 });
+  return Response.json({
+    carteirinha: {
+      nome: usuario.nome,
+      papel: usuario.papelGlobal,
+      ativo: usuario.ativo,
+      igreja: usuario.igreja.nome,
+      temLogo: !!usuario.igreja.logo,
+      qr,
+      token,
+      validade: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+  });
+});

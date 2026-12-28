@@ -10,15 +10,17 @@ type Usuario = {
   id: string; nome: string; email: string; apelido?: string | null; telefone: string | null;
   papelGlobal: string; ativo: boolean; deveTrocarSenha: boolean; ultimoLogin: string | null;
   emailVerificado?: boolean; preCadastro?: boolean;
+  dataNascimento?: string | null; endereco?: string | null;
   funcoes?: { funcaoId: string }[];
   gruposMembro?: { grupoId: string; papel: string }[];
 };
 type FuncaoCatalogo = { id: string; nome: string; areaId: string; area: { nome: string } };
 type GrupoCatalogo = { id: string; nome: string };
 type ConviteAberto = { id: string; criadoEm: string; expiraEm: string; usos: number };
-type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; papelGlobal: string };
+type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; papelGlobal: string; dataNascimento: string; endereco: string };
 type FormEdicao = {
   id: string; nome: string; email: string; apelido: string; telefone: string; papelGlobal: string; ativo: boolean;
+  dataNascimento: string; endereco: string;
   funcaoIds: string[]; grupoIds: string[];
 };
 
@@ -26,6 +28,9 @@ const avisoOk = "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 fo
 const avisoErro = "rounded-lg border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-800";
 const fmtData = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso)) : "nunca entrou";
+// Data pura (nascimento): gravada como DATE e lida como UTC — formata em UTC para não deslocar o dia.
+const fmtDataNasc = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 const iniciais = (nome: string) => {
   const partes = nome.trim().split(/\s+/);
   return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
@@ -42,7 +47,7 @@ export default function Membros() {
   const [erroPagina, setErroPagina] = useState("");
   const [modo, setModo] = useState<"direto" | "convite" | "grupo" | "pre">("direto");
   const [preForm, setPreForm] = useState({ nome: "", papelGlobal: "MEMBRO", funcaoIds: [] as string[], grupoIds: [] as string[] });
-  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO" });
+  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "" });
   const [conviteEmail, setConviteEmail] = useState("");
   const [linkConvite, setLinkConvite] = useState("");
   const [diasGrupo, setDiasGrupo] = useState(15);
@@ -84,6 +89,7 @@ export default function Membros() {
       const r = await postJson("/api/usuarios", {
         nome: novo.nome.trim(), email: novo.email.trim(), apelido: novo.apelido.trim() || undefined, telefone: novo.telefone.trim() || undefined,
         senha: novo.senha, papelGlobal: novo.papelGlobal,
+        dataNascimento: novo.dataNascimento || undefined, endereco: novo.endereco.trim() || undefined,
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return falhar(Object.values(j.detalhes ?? {}).flat().join(". ") || j.erro || "Não foi possível cadastrar.");
@@ -94,7 +100,7 @@ export default function Membros() {
           : "Enviamos um link para ele(a) confirmar o e-mail. ") +
         "Entregue a senha a ele(a) (pode trocá-la depois em “Esqueci minha senha”).",
       );
-      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO" });
+      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "" });
       await carregar();
     } finally { setEnviando(false); }
   }
@@ -159,6 +165,7 @@ export default function Membros() {
       body: JSON.stringify({
         nome: editando.nome.trim(), email: editando.email.trim(), apelido: editando.apelido.trim() || null, telefone: editando.telefone.trim() || null,
         papelGlobal: editando.papelGlobal, ativo: editando.ativo,
+        dataNascimento: editando.dataNascimento || null, endereco: editando.endereco.trim() || null,
         funcaoIds: editando.funcaoIds, grupoIds: editando.grupoIds,
       }),
     });
@@ -281,6 +288,16 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                     <label className={rotulo} htmlFor="m-apelido">Apelido p/ login (opcional)</label>
                     <input id="m-apelido" className={campo} placeholder="@apelido"
                       value={novo.apelido} onChange={(e) => setNovo({ ...novo, apelido: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className={rotulo} htmlFor="m-nasc">Data de nascimento (opcional)</label>
+                    <input id="m-nasc" className={campo} type="date"
+                      value={novo.dataNascimento} onChange={(e) => setNovo({ ...novo, dataNascimento: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={rotulo} htmlFor="m-end">Endereço (opcional)</label>
+                    <input id="m-end" className={campo} placeholder="Rua, número, bairro, cidade"
+                      value={novo.endereco} onChange={(e) => setNovo({ ...novo, endereco: e.target.value })} />
                   </div>
                   <div>
                     <label className={rotulo} htmlFor="m-papel">Tipo de acesso</label>
@@ -479,6 +496,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                 const meta = [
                   u.email,
                   ...(u.apelido ? [`@${u.apelido}`] : []),
+                  ...(u.dataNascimento ? [`nascimento ${fmtDataNasc(u.dataNascimento).slice(0, 5)}`] : []),
                   `último acesso ${fmtData(u.ultimoLogin)}`,
                   ...(u.funcoes?.length ? [`${u.funcoes.length} função(ões)`] : []),
                   ...(u.gruposMembro?.length ? [`${u.gruposMembro.length} grupo(s)`] : []),
@@ -522,6 +540,17 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                             <label className={rotulo} htmlFor={`e-apelido-${u.id}`}>Apelido (login)</label>
                             <input id={`e-apelido-${u.id}`} className={campo} placeholder="@apelido" value={editando.apelido}
                               onChange={(e) => setEditando({ ...editando, apelido: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className={rotulo} htmlFor={`e-nasc-${u.id}`}>Data de nascimento</label>
+                            <input id={`e-nasc-${u.id}`} className={campo} type="date" value={editando.dataNascimento}
+                              onChange={(e) => setEditando({ ...editando, dataNascimento: e.target.value })} />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className={rotulo} htmlFor={`e-end-${u.id}`}>Endereço</label>
+                            <input id={`e-end-${u.id}`} className={campo} placeholder="Rua, número, bairro, cidade"
+                              value={editando.endereco}
+                              onChange={(e) => setEditando({ ...editando, endereco: e.target.value })} />
                           </div>
                         </div>
 
@@ -616,7 +645,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                         </div>
                         <div className="flex shrink-0 gap-1.5">
                           <button className={iconeBtn} title="Editar" aria-label={`Editar ${u.nome}`}
-                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
+                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
                             <IconeLapiz />
                           </button>
                           <button

@@ -58,14 +58,15 @@ export default function MaisUsadas() {
 
       {musicas && musicas.length > 0 && (
         <div className={`${cartao} overflow-x-auto p-0`}>
-          <table className="w-full min-w-[620px] text-left text-sm">
+          <table className="w-full text-left text-sm sm:min-w-[620px]">
             <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
               <tr>
                 <th className="px-3 py-2 text-right">#</th>
                 <th className="px-3 py-2">Louvor</th>
-                <th className="px-3 py-2">Artista</th>
-                <th className="px-3 py-2">Tom</th>
-                <th className="px-3 py-2">Grupos</th>
+                {/* Colunas de detalhe ficam só no desktop (celular fica só com o essencial). */}
+                <th className="hidden px-3 py-2 sm:table-cell">Artista</th>
+                <th className="hidden px-3 py-2 sm:table-cell">Tom</th>
+                <th className="hidden px-3 py-2 sm:table-cell">Grupos</th>
                 <th className="px-3 py-2 text-right">Cultos</th>
                 <th className="px-3 py-2">Último uso</th>
               </tr>
@@ -75,9 +76,9 @@ export default function MaisUsadas() {
                 <tr key={m.id} className="align-top transition hover:bg-gray-50">
                   <td className="px-3 py-2 text-right font-bold text-indigo-800">{i + 1}</td>
                   <td className="px-3 py-2 font-semibold text-gray-900">{m.titulo}</td>
-                  <td className="px-3 py-2 text-gray-600">{m.artista ?? "—"}</td>
-                  <td className="px-3 py-2 text-gray-600">{m.tomOriginal ?? "—"}</td>
-                  <td className="px-3 py-2 text-violet-700">{m.grupos.length > 0 ? m.grupos.map((g) => g.nome).join(", ") : "—"}</td>
+                  <td className="hidden px-3 py-2 text-gray-600 sm:table-cell">{m.artista ?? "—"}</td>
+                  <td className="hidden px-3 py-2 text-gray-600 sm:table-cell">{m.tomOriginal ?? "—"}</td>
+                  <td className="hidden px-3 py-2 text-violet-700 sm:table-cell">{m.grupos.length > 0 ? m.grupos.map((g) => g.nome).join(", ") : "—"}</td>
                   <td className="px-3 py-2 text-right">
                     <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                       {m.usos}

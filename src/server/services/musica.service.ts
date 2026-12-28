@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, ehGestorOuPastor, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
 import { preencherLinksAusentes, type LinksPreenchidos } from "@/server/services/buscar-links.service";
 import { bpmValido, normalizarChaveMusica } from "@/lib/importar-musica";
 import { normalizarNome } from "@/lib/normalizar-nome";
@@ -22,26 +22,39 @@ export const musicaSchema = z.object({
   observacoes: texto,
   tags: z.string().transform((v) => [...new Set(v.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))]),
   ativa: z.boolean(),
+  // Publicado: true = visível a todos os membros (mesmo sem grupo/vínculo do autor).
+  publicado: z.boolean().optional(),
   // Grupos de louvor que enxergam o louvor; ausente = não altera, [] = todos os grupos.
   // Atribuir grupos é do administrador, pastor ou líder de louvor — validado em salvar().
   grupoIds: z.array(z.string()).max(50).optional(),
 });
 
-// Visibilidade por grupo: quem gerencia louvor vê tudo; os demais só louvores sem
-// grupo (gerais) e louvores dos grupos de que são membros (em qualquer papel).
+// Visibilidade por papel (regra de acesso aos louvores):
+// - ADMIN/PASTOR: todos os louvores.
+// - LIDER_LOUVOR: só os louvores dos grupos que lidera.
+// - MEMBRO: os que ele mesmo cadastrou, os marcados como publicado e os dos
+//   grupos que lidera (para montar repertório). Sem nenhum → lista vazia.
 function filtroVisibilidade(ctx: Contexto): Record<string, unknown> {
-  if (podeGerirMusica(ctx)) return {};
+  if (ehGestorOuPastor(ctx)) return {};
+  if (ehLiderLouvor(ctx))
+    return { grupos: { some: { grupoId: { in: gruposLiderados(ctx) } } } }; // in [] → nada
   return {
     OR: [
-      { grupos: { none: {} } },
-      { grupos: { some: { grupo: { membros: { some: { usuarioId: ctx.id } } } } } },
+      { usuarioId: ctx.id },
+      { publicado: true },
+      { grupos: { some: { grupo: { membros: { some: { usuarioId: ctx.id, papel: "LIDER" } } } } } },
     ],
   };
 }
 
-function podeVerGrupos(ctx: Contexto, grupos: { grupoId: string }[]): boolean {
-  if (podeGerirMusica(ctx) || grupos.length === 0) return true;
-  return grupos.some((g) => g.grupoId in ctx.grupos);
+type LouvorVisivel = { usuarioId: string | null; publicado: boolean; grupos: { grupoId: string }[] };
+
+// Mesma regra de filtroVisibilidade, para uma música já carregada (detalhe/edição).
+function podeVerMusica(ctx: Contexto, m: LouvorVisivel): boolean {
+  if (ehGestorOuPastor(ctx)) return true;
+  const lideraAlgum = m.grupos.some((g) => ctx.grupos[g.grupoId] === "LIDER");
+  if (ehLiderLouvor(ctx)) return lideraAlgum;
+  return m.usuarioId === ctx.id || m.publicado || lideraAlgum;
 }
 
 export async function listar(ctx: Contexto, busca: string, arquivadas: boolean) {
@@ -77,7 +90,7 @@ export async function obter(ctx: Contexto, id: string) {
       grupos: { include: { grupo: { select: { id: true, nome: true } } } },
     },
   });
-  if (!m || !podeVerGrupos(ctx, m.grupos)) throw new HttpError(404, "Louvor não encontrado.");
+  if (!m || !podeVerMusica(ctx, m)) throw new HttpError(404, "Louvor não encontrado.");
   return {
     ...m,
     titulo: normalizarNome(m.titulo),
@@ -133,6 +146,10 @@ export async function salvar(ctx: Contexto, dados: unknown, id?: string) {
   // Guarda o estado anterior para só completar links que já estavam vazios
   // (apagar um link na mão não deve ser "repreenchido" na hora seguinte).
   const anterior = id ? await obter(ctx, id) : null; // garante que é da mesma igreja (e visível ao usuário)
+  // Regra de edição: membro comum mexe só no louvor que ele mesmo cadastrou;
+  // ADMIN/PASTOR/LIDER_LOUVOR editam tudo o que conseguem ver.
+  if (id && anterior && !podeGerirMusica(ctx) && anterior.usuarioId !== ctx.id)
+    throw new HttpError(403, "Só quem cadastrou este louvor (ou a administração) pode editá-lo.");
 
   // Atribuir louvor a grupos de louvor: administrador, pastor ou líder de louvor.
   let gruposUnicos: string[] | undefined;
@@ -163,7 +180,7 @@ export async function salvar(ctx: Contexto, dados: unknown, id?: string) {
       })
     : await prisma.musica.create({
         data: {
-          ...campos, igrejaId: ctx.igrejaId, tags: { create: vinculos },
+          ...campos, igrejaId: ctx.igrejaId, usuarioId: ctx.id, tags: { create: vinculos },
           ...(vinculosGrupos?.length ? { grupos: { create: vinculosGrupos } } : {}),
         },
       });

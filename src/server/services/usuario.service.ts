@@ -14,12 +14,18 @@ const email = z.string().trim().toLowerCase().email("Informe um e-mail válido")
 // Contas novas exigem e-mail real (é por ele que a pessoa recupera a senha).
 const emailConta = email.refine((e) => !emailDeTeste(e), { message: MENSAGEM_EMAIL_REAL });
 const telefone = z.string().trim().max(30).optional();
+// Data de nascimento (aniversariantes) e endereço do membro — nullable nas instalações existentes.
+const dataNasc = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data de nascimento inválida (AAAA-MM-DD)");
+const paraData = (iso: string) => new Date(`${iso}T12:00:00Z`); // meio-dia UTC: a data não desloca em nenhum fuso
+const endereco = z.string().trim().max(300);
 const apelidoInput = z.string().trim().max(40).nullable().optional();
 const papel = z.enum(["ADMIN", "PASTOR", "LIDER_LOUVOR", "MEMBRO"]);
 
 export const criarUsuarioSchema = z.object({
   nome, email: emailConta, telefone, apelido: apelidoInput, papelGlobal: papel.default("MEMBRO"),
   senha: z.string().min(1).max(128),
+  dataNascimento: dataNasc.optional(),
+  endereco: endereco.optional(),
 });
 // Pré-cadastro: só nome, papel, funções e grupos — sem e-mail real nem senha ainda.
 // A pessoa pode ser escalada desde já; ao se cadastrar, assume este mesmo registro.
@@ -35,6 +41,8 @@ export const atualizarUsuarioSchema = z.object({
   telefone: z.string().trim().max(30).nullable().optional(),
   papelGlobal: papel.optional(),
   ativo: z.boolean().optional(),
+  dataNascimento: dataNasc.nullable().optional(),
+  endereco: endereco.nullable().optional(),
   // Multifunções/grupos: quando presentes, substituem os vínculos atuais do membro.
   funcaoIds: z.array(z.string()).max(200).optional(),
   grupoIds: z.array(z.string()).max(100).optional(),
@@ -87,6 +95,7 @@ export async function listarUsuarios(ctx: Contexto) {
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
       ativo: true, emailVerificado: true, preCadastro: true, deveTrocarSenha: true, ultimoLogin: true, criadoEm: true,
+      dataNascimento: true, endereco: true,
       funcoes: { select: { funcaoId: true } },
       gruposMembro: { select: { grupoId: true, papel: true } },
     },
@@ -109,6 +118,8 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
     data: {
       igrejaId: ctx.igrejaId, nome: d.nome, email: d.email, apelido,
       telefone: tel, papelGlobal: d.papelGlobal,
+      dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null,
+      endereco: d.endereco ?? null,
       senhaHash: await hashSenha(d.senha),
       emailVerificado: false, // confirmação por e-mail prova que o endereço existe
     },
@@ -212,6 +223,10 @@ export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown
         ...(telefoneNovo !== undefined ? { telefone: telefoneNovo } : {}),
         ...(d.papelGlobal !== undefined ? { papelGlobal: d.papelGlobal } : {}),
         ...(d.ativo !== undefined ? { ativo: d.ativo } : {}),
+        ...(d.dataNascimento !== undefined
+          ? { dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null }
+          : {}),
+        ...(d.endereco !== undefined ? { endereco: d.endereco } : {}),
       },
       select: { id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true, ativo: true, emailVerificado: true, deveTrocarSenha: true },
     });

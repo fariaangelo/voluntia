@@ -70,6 +70,7 @@ model Igreja {
   eventos  Evento[]
   convites Convite[]
   convitesAbertos ConviteAberto[]
+  alunosEB        AlunoEB[]
   emailConfig EmailConfig?
   spotifyConfig SpotifyConfig?
   @@map("igrejas")
@@ -89,6 +90,8 @@ model Usuario {
   totpRecoveryHashes String?  @map("totp_recovery_hashes") // JSON: hashes SHA-256 dos códigos de recuperação (uso único)
   papelGlobal     PapelGlobal @default(MEMBRO) @map("papel_global")
   ativo           Boolean     @default(true)
+  dataNascimento  DateTime?   @db.Date @map("data_nascimento") // aniversariantes do mês na home (nullable p/ instalações existentes)
+  endereco        String?     @db.Text // endereço completo do membro (nullable)
   emailVerificado Boolean     @default(false) @map("email_verificado")
   preCadastro     Boolean     @default(false) @map("pre_cadastro") // criado pelo admin sem conta ainda (pode entrar em escalas)
   ultimoLogin     DateTime?   @map("ultimo_login")
@@ -106,6 +109,8 @@ model Usuario {
   verificacoesEmail  VerificacaoEmail[]
   notificacoes       Notificacao[]
   regraPessoas       RegraPessoa[]
+  musicasCriadas     Musica[] @relation("MusicaCriador")
+  alunosEB           AlunoEB[]
   @@index([email])
   @@unique([igrejaId, apelido])
   @@unique([igrejaId, telefone])
@@ -198,8 +203,11 @@ model Musica {
   linkSpotify String?  @map("link_spotify")
   observacoes String?  @db.Text
   ativa       Boolean  @default(true)
+  usuarioId   String?  @map("usuario_id") // quem cadastrou (regra de visibilidade do MEMBRO)
+  publicado   Boolean  @default(false) // true: visível a todos os membros
   criadaEm    DateTime @default(now()) @map("criada_em")
   igreja      Igreja   @relation(fields: [igrejaId], references: [id])
+  criador     Usuario? @relation("MusicaCriador", fields: [usuarioId], references: [id], onDelete: SetNull)
   tags        MusicaTag[]
   grupos      MusicaGrupo[] // grupos de louvor que enxergam esta música (vazio = todos os grupos)
   anexos      MusicaAnexo[]
@@ -545,4 +553,33 @@ model PushInscricao {
 
   @@index([usuarioId])
   @@map("push_inscricoes")
+}
+
+// ---------- Escola Bíblica ----------
+model AlunoEB {
+  id          String   @id @default(cuid())
+  igrejaId    String   @map("igreja_id")
+  nome        String
+  serieEtario String?  @map("serie_etario") // faixa/série, ex.: "Infantil I"
+  nomePai     String?  @map("nome_pai")
+  nomeMae     String?  @map("nome_mae")
+  usuarioId   String?  @map("usuario_id") // conta do pai/mãe no app (opcional: sem conta, fica null)
+  criadoEm    DateTime @default(now()) @map("criado_em")
+  igreja      Igreja   @relation(fields: [igrejaId], references: [id])
+  usuario     Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  aulas       AulaEB[]
+  @@index([igrejaId])
+  @@map("alunos_eb")
+}
+
+model AulaEB {
+  id       String   @id @default(cuid())
+  alunoId  String   @map("aluno_id")
+  dataAula DateTime @db.Date @map("data_aula")
+  presente Boolean  @default(false)
+  nota     Float? // 0–10; null = sem nota lançada
+  criadoEm DateTime @default(now()) @map("criado_em")
+  aluno    AlunoEB  @relation(fields: [alunoId], references: [id], onDelete: Cascade)
+  @@unique([alunoId, dataAula])
+  @@map("aulas_eb")
 }

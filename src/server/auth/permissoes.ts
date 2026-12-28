@@ -43,7 +43,10 @@ export const podeAdministrar = (c: Contexto) => ehAdmin(c);
 // Louvor: ADMIN, PASTOR e LIDER_LOUVOR cadastram/editam louvores, atribuem grupos
 // de louvor e importam em lote. Líder de grupo monta repertório, mas não edita o cadastro.
 export const podeGerirMusica = (c: Contexto) => ehAdmin(c) || ehPastor(c) || ehLiderLouvor(c);
-export const podeCadastrarMusica = podeGerirMusica;
+// Qualquer membro autenticado pode CADASTRAR um louvor — o que é restrito é a
+// VISIBILIDADE (musica.service: membro vê só os que ele criou, os publicados e
+// os dos grupos que lidera). Atribuir grupos continua sendo de quem gerencia.
+export const podeCadastrarMusica = (_c: Contexto) => true;
 export const podeMontarRepertorio = (c: Contexto, grupoIds: string[]) =>
   ehAdmin(c) || ehPastor(c) || grupoIds.some((g) => ehLiderDe(c, g)) || (ehLiderLouvor(c) && grupoIds.length > 0);
 export const podeEscalarLouvor = podeMontarRepertorio;

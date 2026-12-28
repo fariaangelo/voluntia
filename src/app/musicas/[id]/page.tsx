@@ -21,11 +21,12 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
   const nova = id === "nova";
   const [f, setF] = useState<Form>({});
   const [ativa, setAtiva] = useState(true);
+  const [publicado, setPublicado] = useState(false); // true: visível a todos os membros
   const [editar, setEditar] = useState(nova);
   const [podeEditar, setPodeEditar] = useState(false);
   const [carregado, setCarregado] = useState(nova);
   const [msg, setMsg] = useState("");
-  const [original, setOriginal] = useState<{ f: Form; ativa: boolean }>({ f: {}, ativa: true });
+  const [original, setOriginal] = useState<{ f: Form; ativa: boolean; publicado: boolean }>({ f: {}, ativa: true, publicado: false });
   const [aba, setAba] = useState<"letra" | "cifra">("letra");
   const [fonte, setFonte] = useState(19);
   const [gestor, setGestor] = useState(false);
@@ -58,7 +59,8 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
       const carregada = Object.fromEntries(CAMPOS.map(([k]) => [k, String(j.musica[k] ?? "")]));
       setF(carregada);
       setAtiva(j.musica.ativa);
-      setOriginal({ f: carregada, ativa: j.musica.ativa });
+      setPublicado(!!j.musica.publicado);
+      setOriginal({ f: carregada, ativa: j.musica.ativa, publicado: !!j.musica.publicado });
       setPodeEditar(j.podeEditar);
       setGestor(j.podeGerirGrupos ?? false);
       setTodosGrupos(j.todosGrupos ?? []);
@@ -93,14 +95,15 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
     if (nova) { window.location.href = comBase("/musicas"); return; }
     setF(original.f);
     setAtiva(original.ativa);
+    setPublicado(original.publicado);
     setMsg("");
     setEditar(false);
   }
 
-  async function salvar(novaAtiva = ativa) {
+  async function salvar(novaAtiva = ativa, publicadoNovo = publicado) {
     setMsg("");
     const corpo = {
-      ...Object.fromEntries(CAMPOS.map(([k]) => [k, f[k] ?? ""])), ativa: novaAtiva,
+      ...Object.fromEntries(CAMPOS.map(([k]) => [k, f[k] ?? ""])), ativa: novaAtiva, publicado: publicadoNovo,
       ...(gestor ? { grupoIds: gruposSelecionados } : {}),
     };
     const r = await fetchApi(nova ? "/api/musicas" : `/api/musicas/${id}`, {
@@ -113,6 +116,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
     if (nova) window.location.href = comBase(`/musicas/${j.id}`);
     else {
       setAtiva(novaAtiva);
+      setPublicado(publicadoNovo);
       // O servidor pode ter completado links do YouTube/Spotify na hora do salvamento.
       const fFinal = {
         ...f,
@@ -121,7 +125,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
       };
       setF(fFinal);
       if (gestor) setGruposMusica(todosGrupos.filter((g) => gruposSelecionados.includes(g.id)));
-      setOriginal({ f: fFinal, ativa: novaAtiva });
+      setOriginal({ f: fFinal, ativa: novaAtiva, publicado: publicadoNovo });
       setEditar(false);
       setMsg(
         j.linksAutomaticos?.length
@@ -280,12 +284,13 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
       {carregado && !editar && (
         <>
           {/* Atalhos do louvor (tom, andamento, etiquetas, links) */}
-          {(f.tomOriginal || f.bpm || tags.length > 0 || !ativa) && (
+          {(f.tomOriginal || f.bpm || tags.length > 0 || !ativa || publicado) && (
             <div className="flex flex-wrap gap-1.5">
               {f.tomOriginal && <span className={`${selo} bg-indigo-100 text-indigo-800`}>Tom {f.tomOriginal}</span>}
               {f.bpm && <span className={`${selo} bg-gray-200 text-gray-700`}>{f.bpm} BPM</span>}
               {tags.map((t) => <span key={t} className={`${selo} bg-emerald-100 text-emerald-800`}>{t}</span>)}
               {!ativa && <span className={`${selo} bg-red-100 text-red-800`}>Arquivada</span>}
+              {publicado && <span className={`${selo} bg-emerald-100 text-emerald-800`}>Publicado</span>}
             </div>
           )}
           <div className="flex flex-wrap gap-1.5">
@@ -493,6 +498,12 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
             {!nova && (
               <button onClick={() => void salvar(!ativa)} className={`${botaoSecundario} ${ativa ? "text-red-700" : ""}`}>
                 {ativa ? "Arquivar louvor" : "Reativar louvor"}
+              </button>
+            )}
+            {!nova && (
+              <button onClick={() => void salvar(ativa, !publicado)} className={botaoSecundario}
+                title="Publicado = visível a todos os membros; despublicado = só você, a administração e os grupos vinculados.">
+                {publicado ? "Despublicar louvor" : "Publicar louvor"}
               </button>
             )}
           </div>
