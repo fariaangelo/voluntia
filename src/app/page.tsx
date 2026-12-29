@@ -50,12 +50,12 @@ export default function Home() {
       ? [{ href: "/mais-usadas", titulo: "Louvores mais utilizados", desc: "Ranking dos louvores mais usados nos cultos.", icone: "voluntia-mais-usadas.png" }]
       : []),
     { href: "/indisponibilidades", titulo: "Minhas indisponibilidades", desc: "Férias e ausências: nesses dias você não é escalado.", icone: "voluntia-indisponibilidades.png" },
-    { href: "/carteirinha", titulo: "Carteirinha", desc: "Carteirinha digital com QR para conferência.", icone: "voluntia-ministerios.png" },
+    { href: "/carteirinha", titulo: "Carteirinha", desc: "Carteirinha digital com QR para conferência.", icone: "voluntia-carteirinha.png" },
     ...(tem("membros")
       ? [{ href: "/membros", titulo: "Membros", desc: "Cadastrar pessoas, convites e acessos ao aplicativo.", icone: "voluntia-ministerios.png" }]
       : []),
     ...(tem("escola-biblica")
-      ? [{ href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-ministerios.png" }]
+      ? [{ href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-escola-biblica.png" }]
       : []),
     ...(podeConfig
       ? [{ href: "/config", titulo: "Configurações", desc: ehGestorPapel(usuario?.papelGlobal ?? "") ? "Cultos, ministérios, funções, grupos e pessoas." : "Suas funções, grupos que você lidera e escalas de louvor.", icone: "voluntia-configuracoes.png" }]
