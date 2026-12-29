@@ -15,7 +15,7 @@ RUN npx prisma generate && npm run build
 FROM node:22-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl postgresql18-client
 COPY --from=build /app ./
 EXPOSE 3000
 # Aplica migrations versionadas e sobe o app

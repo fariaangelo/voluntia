@@ -205,6 +205,7 @@ export const GET = rota(async () => {
   };
   return Response.json({
     igreja, areas, cultos, grupos, regras, perfil, permissoes, tiposMembro,
+    podeBackup: ehAdmin(ctx),
     usuarios: gestor ? usuarios : usuarios.map((u) => ({ ...u, email: "" })),
     indisponibilidades: indisponiveisVisiveis,
   });

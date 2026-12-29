@@ -26,6 +26,7 @@ type Dados = {
   perfil?: { gestor: boolean; liderLouvor?: boolean; liderGrupos: string[]; coordenadorAreas: string[]; euId: string };
   permissoes?: Celula[] | null; // matriz recurso × tipo — só o ADMIN recebe
   tiposMembro?: TipoMembro[] | null; // tipos configuráveis — só o ADMIN recebe
+  podeBackup?: boolean; // backup/restauração — só o ADMIN recebe
 };
 
 // Matriz de permissões: o que cada recurso controla e quem pode.
@@ -65,6 +66,9 @@ export default function Config() {
   const [matriz, setMatriz] = useState<Celula[]>([]);
   const [novoTipo, setNovoTipo] = useState({ nome: "", copiarDe: "" });
   const [editandoTipo, setEditandoTipo] = useState<{ id: string; nome: string }>();
+  const [arquivoBackup, setArquivoBackup] = useState<File | null>(null);
+  const [confirmarRestauracao, setConfirmarRestauracao] = useState("");
+  const [restaurando, setRestaurando] = useState(false);
   const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
   const [versaoInstalada, setVersaoInstalada] = useState("");
 
@@ -133,6 +137,28 @@ export default function Config() {
     if (editandoTipo.nome.trim().length < 2) { setOk(false); setMsg("Informe o nome do tipo de membro (mínimo 2 letras)."); return; }
     if (await enviar({ tipo: "tipo_membro", id: editandoTipo.id, nome: editandoTipo.nome.trim() }))
       setEditandoTipo(undefined);
+  }
+  async function restaurarBackup() {
+    if (!arquivoBackup) { setOk(false); setMsg("Escolha o arquivo .sql do backup."); return; }
+    if (confirmarRestauracao.trim().toUpperCase() !== "RESTAURAR") {
+      setOk(false); setMsg('Digite "RESTAURAR" para confirmar.');
+      return;
+    }
+    setRestaurando(true);
+    try {
+      const r = await fetchApi("/api/config/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/sql", "X-Confirmar-Restauracao": "RESTAURAR" },
+        body: arquivoBackup,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setOk(false); setMsg(j.erro || "Não foi possível restaurar o backup."); return; }
+      setOk(true);
+      setMsg("Backup restaurado com sucesso. Recarregando...");
+      setArquivoBackup(null);
+      setConfirmarRestauracao("");
+      window.setTimeout(() => window.location.reload(), 1500);
+    } finally { setRestaurando(false); }
   }
   const valorMatriz = (recurso: string, papel: string) =>
     matriz.find((c) => c.recurso === recurso && c.papel === papel)?.liberado ?? false;
@@ -699,6 +725,37 @@ export default function Config() {
         ))}
         {dados && dados.usuarios.length === 0 && <p className={cartao}>Nenhuma pessoa cadastrada.</p>}
       </section>
+
+      {dados?.podeBackup && (
+      <section className={`${cartao} space-y-3`}>
+        <h2 className={tituloSecao}>Backup e restauração</h2>
+        <p className="text-sm text-gray-600">
+          Backup manual e completo do banco (arquivo .sql). Nenhum backup automático é guardado no servidor:
+          o arquivo é gerado na hora do download e excluído em seguida. Guarde-o em local seguro.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <a className={botao} href={comBase("/api/config/backup")}>Baixar backup completo</a>
+        </div>
+        <div className="space-y-2 rounded-xl border border-gray-200 p-3">
+          <p className="text-sm font-semibold text-gray-800">Restaurar backup</p>
+          <p className="text-xs text-gray-600">
+            A restauração substitui todos os dados atuais pelos dados do arquivo. Use apenas um backup
+            gerado pelo próprio Voluntia. Digite <strong>RESTAURAR</strong> para confirmar.
+          </p>
+          <input type="file" accept=".sql,application/sql" className={campo} aria-label="Arquivo de backup (.sql)"
+            onChange={(e) => setArquivoBackup(e.target.files?.[0] ?? null)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`${rotulo} sr-only`} htmlFor="confirmar-restauracao">Confirmação</label>
+            <input id="confirmar-restauracao" className={`${campo} max-w-52`} placeholder="RESTAURAR"
+              value={confirmarRestauracao}
+              onChange={(e) => setConfirmarRestauracao(e.target.value)} />
+            <button className={botaoPerigo} disabled={restaurando} onClick={() => void restaurarBackup()}>
+              {restaurando ? "Restaurando..." : "Restaurar backup"}
+            </button>
+          </div>
+        </div>
+      </section>
+      )}
     </main>
   );
 }

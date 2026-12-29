@@ -328,9 +328,11 @@ docker compose up -d --build
 # NÃO rode o seed em produção: na primeira subida, use a tela /setup (ver "Primeiro login")
 ```
 
-O container `app` roda `prisma migrate deploy` ao iniciar. O compose sobe `app`, `db`
-(PostgreSQL 16) e `db_backup` (pg_dump diário). O MinIO/S3 foi removido do compose —
-o app ainda não usa storage de arquivos (a logomarca fica no banco).
+O container `app` roda `prisma migrate deploy` ao iniciar. O compose sobe `app` e `db`
+(PostgreSQL 16). O backup é manual pela tela Configurações → Backup e restauração
+(só ADMIN): o dump é gerado na hora, baixado e apagado do servidor em seguida.
+O MinIO/S3 foi removido do compose — o app ainda não usa storage de arquivos
+(a logomarca fica no banco).
 
 ### Instalação em casa (servidor local, NAS ou PC com Ubuntu/Docker)
 
@@ -353,7 +355,7 @@ nano .env
 
 # 4. Subir (primeira vez demora: baixa imagens e builda)
 docker compose up -d --build
-docker compose ps                # app, db, db_backup "Up"; db "healthy"
+docker compose ps                # app e db "Up"; db "healthy"
 
 # 5. Primeiro acesso: http://IP_DO_SERVIDOR:3000 → tela /setup (igreja + administrador)
 ```
@@ -387,7 +389,7 @@ Com o Coolify já instalado na VPS (ele cuida de proxy/HTTPS nas portas 80/443):
    faz StripPrefix) e defina `NEXT_PUBLIC_BASE_PATH=/escala` como variável **build time + runtime**
    e `APP_URL=https://seu-dominio/escala`. **Não** defina `NEXT_BASE_PATH` nesse caso.
 4. **Deploy.** O container aplica as migrations ao subir; com o banco vazio, o primeiro
-   acesso cai em `/setup`. Agende o backup do banco no recurso Database (Backups) e pronto.
+   acesso cai em `/setup`. Faça backups manuais em Configurações → Backup e restauração.
 
 **Atualizar em produção:** faça push para a branch `main` e rode **Deploy** no Coolify
 (use **Force rebuild** quando mudar variável build-time, Dockerfile ou dependências).
@@ -420,7 +422,7 @@ nano .env                 # preencha POSTGRES_PASSWORD (igual na DATABASE_URL), 
 
 ```bash
 docker compose up -d --build
-docker compose ps         # app, db, db_backup "Up"; app roda as migrations ao iniciar
+docker compose ps         # app e db "Up"; app roda as migrations ao iniciar
 curl http://127.0.0.1:3000/api/health
 ```
 
@@ -440,8 +442,7 @@ Depois ajuste `APP_URL=https://seu-dominio` no `.env` e `docker compose restart 
 O app fica só em `127.0.0.1:3000` no compose — externo só pelo proxy.
 
 **Atualizar:** envie o código de novo (rsync) e rode `docker compose up -d --build`
-(as migrations são aplicadas na subida). Os volumes `db_data`/`db_backups` nunca são
-apagados por isso.
+(as migrations são aplicadas na subida). O volume `db_data` nunca é apagado por isso.
 
 ## Problemas comuns (troubleshooting)
 
@@ -467,14 +468,16 @@ apagados por isso.
 - **403 ao salvar algo** — papel sem permissão para aquela ação (ver a tabela de papéis).
 - **`/setup` diz que a igreja já existe** — comportamento correto após o primeiro cadastro.
 
-## Backup diário
+## Backup manual
 
-O serviço `db_backup` faz `pg_dump` diário no volume `db_backups`
-(retenção: 14 dias, 4 semanas, 3 meses). Restauração:
+Não há backup automático no container. Em **Configurações → Backup e restauração**
+(somente ADMIN):
+- **Baixar backup completo**: gera um `.sql` do banco completo (`pg_dump`), baixa e apaga
+  o arquivo temporário do servidor em seguida. Guarde o arquivo em local seguro.
+- **Restaurar backup**: envia um `.sql` gerado pelo Voluntia, substitui os dados atuais
+  (em transação) e apaga o arquivo temporário.
 
-```bash
-gunzip -c <arquivo>.sql.gz | docker compose exec -T db psql -U $POSTGRES_USER $POSTGRES_DB
-```
+O container precisa do cliente PostgreSQL (`pg_dump`/`psql`), já instalado no Dockerfile.
 
 ## Seed
 
