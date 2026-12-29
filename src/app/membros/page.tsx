@@ -55,6 +55,7 @@ export default function Membros() {
   const [linkGrupo, setLinkGrupo] = useState("");
   const [convitesAbertos, setConvitesAbertos] = useState<ConviteAberto[]>([]);
   const [editando, setEditando] = useState<FormEdicao>();
+  const [fichaImpressao, setFichaImpressao] = useState<Usuario | null>(null);
   const [tempGerada, setTempGerada] = useState<{ id: string; nome: string; senha: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -680,6 +681,10 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                           )}
                         </div>
                         <div className="flex shrink-0 gap-1.5">
+                          <button className={iconeBtn} title="Imprimir ficha" aria-label={`Imprimir ficha de ${u.nome}`}
+                            onClick={() => setFichaImpressao(u)}>
+                            🖨️
+                          </button>
                           <button className={iconeBtn} title="Editar" aria-label={`Editar ${u.nome}`}
                             onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", numero: u.numero ?? "", bairro: u.bairro ?? "", cidade: u.cidade ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
                             <IconeLapiz />
@@ -701,6 +706,54 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
             </ul>
           </section>
         </>
+      )}
+
+      {fichaImpressao && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:p-0 print:shadow-none">
+            <div className="border-b-2 border-[#0B2545] pb-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">Ficha Cadastral de Membro</p>
+              <h2 className="text-2xl font-bold text-[#0B2545]">{fichaImpressao.nome}</h2>
+            </div>
+
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="font-semibold text-gray-500">Papel</dt><dd className="text-gray-900">{rotuloPapel(fichaImpressao.papelGlobal)}</dd></div>
+              <div><dt className="font-semibold text-gray-500">Situação</dt><dd className="text-gray-900">{fichaImpressao.ativo ? "Ativo" : "Inativo"}</dd></div>
+              <div><dt className="font-semibold text-gray-500">E-mail</dt><dd className="text-gray-900">{fichaImpressao.email}</dd></div>
+              <div><dt className="font-semibold text-gray-500">Telefone</dt><dd className="text-gray-900">{fichaImpressao.telefone || "—"}</dd></div>
+              <div><dt className="font-semibold text-gray-500">Apelido</dt><dd className="text-gray-900">{fichaImpressao.apelido || "—"}</dd></div>
+              <div><dt className="font-semibold text-gray-500">Data de nascimento</dt><dd className="text-gray-900">{fichaImpressao.dataNascimento ? new Intl.DateTimeFormat("pt-BR").format(new Date(fichaImpressao.dataNascimento)) : "—"}</dd></div>
+              <div className="sm:col-span-2">
+                <dt className="font-semibold text-gray-500">Endereço</dt>
+                <dd className="text-gray-900">
+                  {[fichaImpressao.endereco, fichaImpressao.numero, fichaImpressao.bairro, fichaImpressao.cidade].filter(Boolean).join(", ") || "—"}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="font-semibold text-gray-500">Funções</dt>
+                <dd className="text-gray-900">
+                  {(fichaImpressao.funcoes ?? []).map((f) => catalogoFuncoes.find((x) => x.id === f.funcaoId)?.nome).filter(Boolean).join(", ") || "Nenhuma"}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="font-semibold text-gray-500">Grupos</dt>
+                <dd className="text-gray-900">
+                  {(fichaImpressao.gruposMembro ?? []).map((g) => catalogoGrupos.find((x) => x.id === g.grupoId)?.nome).filter(Boolean).join(", ") || "Nenhum"}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-8 hidden grid-cols-2 gap-8 pt-6 text-center text-xs text-gray-500 print:grid">
+              <div className="border-t border-gray-400 pt-1">Assinatura do Membro</div>
+              <div className="border-t border-gray-400 pt-1">Secretaria / Liderança</div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2 print:hidden">
+              <button type="button" className={botaoSecundario} onClick={() => setFichaImpressao(null)}>Fechar</button>
+              <button type="button" className={botao} onClick={() => window.print()}>Imprimir / Salvar PDF</button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );
