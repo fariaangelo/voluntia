@@ -41,6 +41,7 @@ export async function notificarUsuario(
   tipo: string,
   dados: PayloadNotificacao,
   chave?: string,
+  opcoes?: { email?: boolean },
 ): Promise<boolean> {
   if (usuario.preCadastro || usuario.ativo === false) return false;
   let criada = false;
@@ -68,7 +69,8 @@ export async function notificarUsuario(
   }
 
   // E-mail em segundo plano: uma falha de SMTP não atrasa nem impede a ação no app.
-  if (usuario.email) {
+  // Tipos com opcoes.email === false (ex.: chat) só geram aviso no app.
+  if (usuario.email && opcoes?.email !== false) {
     const chaveEmail = chave ? `${chave}:email` : undefined;
     void enviarEmail({
       to: usuario.email,

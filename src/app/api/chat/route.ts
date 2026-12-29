@@ -135,13 +135,13 @@ export const POST = rota(async (req: Request) => {
       titulo: `Nova mensagem de ${ctx.nome}`,
       mensagem: `${ctx.nome}: ${resumo}`,
       link: `/chat?com=${ctx.id}`,
-    });
+    }, undefined, { email: false });
   } else if (mencionados.length) {
     await Promise.all(mencionados.map((u) => notificarUsuario(ctx.igrejaId, u, "CHAT_MENCAO", {
       titulo: `${ctx.nome} mencionou você no chat`,
       mensagem: `${ctx.nome}: ${resumo}`,
       link: "/chat",
-    })));
+    }, undefined, { email: false })));
   }
 
   return Response.json({ mensagem: m }, { status: 201 });
