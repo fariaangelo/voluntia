@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api-client";
-import { cartao, botao, selo, rotuloPapel, comBase } from "@/lib/ui";
+import { cartao, selo, rotuloPapel, comBase } from "@/lib/ui";
 
 type Resultado = {
   valido: boolean;
@@ -18,7 +18,6 @@ function ValidarConteudo() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const [res, setRes] = useState<Resultado | null>(null);
-  const [precisaLogin, setPrecisaLogin] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -27,24 +26,11 @@ function ValidarConteudo() {
     }
     fetchApi(`/api/carteirinha/validar?token=${encodeURIComponent(token)}`)
       .then(async (r) => {
-        if (r.status === 401) {
-          setPrecisaLogin(true);
-          return;
-        }
         const j = await r.json().catch(() => ({ valido: false, erro: "Erro ao validar." }));
         setRes(j);
       })
       .catch(() => setRes({ valido: false, erro: "Não foi possível conectar ao servidor." }));
   }, [token]);
-
-  if (precisaLogin) {
-    return (
-      <section className={`${cartao} space-y-3 text-center`}>
-        <p className="font-semibold text-amber-800">Faça login no app para conferir esta carteirinha.</p>
-        <Link href={comBase("/login")} className={`${botao} inline-block no-underline`}>Entrar no app</Link>
-      </section>
-    );
-  }
 
   if (!res) return <p className={cartao}>Validando carteirinha…</p>;
 

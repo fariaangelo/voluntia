@@ -1,11 +1,10 @@
 import { jwtVerify } from "jose";
 import { rota } from "@/server/http";
 import { prisma } from "@/lib/prisma";
-import { exigirUsuario } from "@/server/auth/session";
 
 // Confere o token de uma carteirinha digital (QR) e devolve a quem ela pertence.
+// Pode ser aberto por qualquer pessoa que escaneie o QR (o token é assinado).
 export const GET = rota(async (req: Request) => {
-  await exigirUsuario(); // conferência é feita por alguém logado no app
   const token = new URL(req.url).searchParams.get("token")?.trim();
   if (!token) return Response.json({ valido: false, erro: "Token ausente." }, { status: 400 });
   try {

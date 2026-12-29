@@ -37,8 +37,7 @@ export default function CarteirinhaDigital() {
     <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-indigo-900">Carteirinha digital</h1>
       <p className="text-sm text-gray-600">
-        Apresente o QR Code para conferência. O código é assinado e vale por 1 ano — quem confere precisa estar
-        logado no app.
+        Apresente o QR Code para conferência. O código é assinado, vale por 1 ano e pode ser lido pela câmera do celular.
       </p>
 
       <section className={`${cartao} mx-auto max-w-xl overflow-hidden border-2 border-indigo-900/15 p-0 shadow-lg print:shadow-none`}>
@@ -89,7 +88,7 @@ export default function CarteirinhaDigital() {
 
           <div className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-gray-200 bg-white p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={carta.qr} alt="QR Code da carteirinha" className="h-28 w-28" />
+            <img src={carta.qr} alt="QR Code da carteirinha" className="h-48 w-48 sm:h-52 sm:w-52" />
             <span className="mt-1 text-[10px] font-medium text-gray-400">Validação</span>
           </div>
         </div>

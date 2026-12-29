@@ -31,13 +31,17 @@ export const GET = rota(async (_req: Request, { params }: P) => {
     .setIssuedAt()
     .setExpirationTime("365d")
     .sign(segredo());
-  const appUrl = process.env.APP_URL?.replace(/\/$/, "");
   const proto = _req.headers.get("x-forwarded-proto") ?? "https";
   const host = _req.headers.get("x-forwarded-host") ?? _req.headers.get("host") ?? "localhost:3000";
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const origem = appUrl || `${proto}://${host}${base}`;
+  const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
+  let origem = (process.env.APP_URL || `${proto}://${host}${base}`).replace(/\/$/, "");
+  // Em deploy em subcaminho (ex.: /escala), APP_URL pode vir sem o prefixo:
+  // garante o base path para o QR não apontar para uma rota 404 na raiz.
+  if (base && !origem.endsWith(base)) origem = `${origem}${base}`;
   const urlValidacao = `${origem}/carteirinha/validar?token=${encodeURIComponent(token)}`;
-  const qr = await QRCode.toDataURL(urlValidacao, { width: 360, margin: 1 });
+  const qr = await QRCode.toDataURL(urlValidacao, {
+    width: 512, margin: 4, errorCorrectionLevel: "L",
+  });
   return Response.json({
     carteirinha: {
       nome: usuario.nome,
