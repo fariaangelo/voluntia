@@ -31,6 +31,27 @@ export default function Perfil() {
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [foto, setFoto] = useState<string | null | undefined>(undefined);
+
+  function selecionarFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 256;
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.round(img.width * escala);
+      const h = Math.round(img.height * escala);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d")?.drawImage(img, 0, 0, w, h);
+      setFoto(canvas.toDataURL("image/jpeg", 0.82));
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [novaSenha2, setNovaSenha2] = useState("");
@@ -66,6 +87,7 @@ export default function Perfil() {
           apelido: form.apelido.trim() || null, telefone: form.telefone.trim() || null,
           dataNascimento: form.dataNascimento || null, endereco: form.endereco.trim() || null,
           numero: form.numero.trim() || null, bairro: form.bairro.trim() || null, cidade: form.cidade.trim() || null,
+          ...(foto !== undefined ? { foto } : {}),
         }),
       });
       const j = await r.json().catch(() => ({}));
@@ -171,6 +193,27 @@ export default function Perfil() {
           {usuario && usuario.emailVerificado === false && (
             <span className={`${selo} bg-amber-100 text-amber-800`}>e-mail não confirmado</span>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          {(foto !== undefined ? foto : (usuario as { foto?: string | null })?.foto) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={(foto !== undefined ? foto : (usuario as { foto?: string | null })?.foto) ?? ""} alt="Foto do membro"
+              className="h-16 w-16 rounded-full border border-gray-200 object-cover" />
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 text-lg font-bold text-indigo-700">
+              {form.nome.trim().slice(0, 2).toUpperCase() || "?"}
+            </div>
+          )}
+          <div className="space-y-1">
+            <label htmlFor="perfil-foto" className={`${botaoSecundario} inline-block cursor-pointer text-sm`}>
+              {(foto !== undefined ? foto : (usuario as { foto?: string | null })?.foto) ? "Trocar foto" : "Adicionar foto"}
+            </label>
+            <input id="perfil-foto" type="file" accept="image/*" className="sr-only" onChange={selecionarFoto} />
+            {(foto !== undefined ? foto : (usuario as { foto?: string | null })?.foto) && (
+              <button type="button" onClick={() => setFoto(null)} className="ml-2 text-xs text-red-600 underline">Remover</button>
+            )}
+            <p className="text-xs text-gray-500">Exibida na sua carteirinha digital.</p>
+          </div>
         </div>
         {campoTexto("nome", "Nome completo", "Seu nome")}
         {campoTexto("email", "E-mail (obrigatório, login)", "voce@igreja.com.br", "É por ele que você recupera a senha. Ao trocar, enviaremos um link de confirmação — o novo e-mail precisa ser real.")}

@@ -19,8 +19,9 @@ export const GET = rota(async (_req: Request, { params }: P) => {
   const usuario = await prisma.usuario.findFirst({
     where: { id, igrejaId: ctx.igrejaId },
     select: {
-      id: true, nome: true, papelGlobal: true, ativo: true,
-      igreja: { select: { nome: true, logo: true } },
+      id: true, nome: true, papelGlobal: true, ativo: true, foto: true,
+      igreja: { select: { nome: true, logo: true, endereco: true } },
+      funcoes: { select: { funcao: { select: { nome: true } } } },
     },
   });
   if (!usuario) throw new HttpError(404, "Membro não encontrado.");
@@ -37,7 +38,10 @@ export const GET = rota(async (_req: Request, { params }: P) => {
       nome: usuario.nome,
       papel: usuario.papelGlobal,
       ativo: usuario.ativo,
+      foto: usuario.foto ?? null,
+      funcoes: usuario.funcoes.map((f) => f.funcao.nome),
       igreja: usuario.igreja.nome,
+      igrejaEndereco: usuario.igreja.endereco ?? null,
       temLogo: !!usuario.igreja.logo,
       qr,
       token,

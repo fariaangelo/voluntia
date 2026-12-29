@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { fetchApi } from "@/lib/api-client";
-import { cartao, botao, selo, rotuloPapel, comBase } from "@/lib/ui";
+import { cartao, botao, botaoSecundario, selo, rotuloPapel, comBase } from "@/lib/ui";
 
 type Carteirinha = {
-  nome: string; papel: string; ativo: boolean; igreja: string; temLogo: boolean;
+  nome: string; papel: string; ativo: boolean; foto?: string | null; funcoes?: string[];
+  igreja: string; igrejaEndereco?: string | null; temLogo: boolean;
   qr: string; token: string; validade: string;
 };
 
@@ -39,40 +41,64 @@ export default function CarteirinhaDigital() {
         logado no app.
       </p>
 
-      <section className={`${cartao} overflow-hidden p-0`}>
-        <div className="bg-indigo-900 px-5 py-4 text-white">
+      <section className={`${cartao} mx-auto max-w-xl overflow-hidden border-2 border-indigo-900/15 p-0 shadow-lg print:shadow-none`}>
+        <div className="bg-[#0B2545] px-5 py-4 text-white">
           <div className="flex items-center gap-3">
             {carta.temLogo && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={comBase("/api/logo")} alt="" className="h-10 w-10 rounded-lg bg-white object-contain p-0.5"
+              <img src={comBase("/api/logo")} alt="" className="h-12 w-12 shrink-0 rounded-xl bg-white object-contain p-1"
                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
             )}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold uppercase tracking-wide text-indigo-200">{carta.igreja}</p>
-              <p className="truncate text-lg font-bold">Voluntia</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Carteira de Membro</p>
+              <p className="truncate text-lg font-bold leading-tight">{carta.igreja}</p>
+              {carta.igrejaEndereco && (
+                <p className="mt-0.5 truncate text-xs text-blue-100/85">{carta.igrejaEndereco}</p>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="space-y-4 px-5 py-5 text-center">
-          <div>
-            <p className="text-xl font-bold text-indigo-900">{carta.nome}</p>
-            <p className="mt-1">
-              <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(carta.papel)}</span>
-              {!carta.ativo && <span className={`${selo} ml-1 bg-red-100 text-red-800`}>inativo</span>}
-            </p>
+        <div className="flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-stretch sm:justify-between">
+          <div className="flex flex-1 flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:text-left">
+            {carta.foto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={carta.foto} alt={carta.nome}
+                className="h-24 w-24 shrink-0 rounded-2xl border-2 border-indigo-100 object-cover shadow-sm" />
+            ) : (
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-indigo-100 text-2xl font-bold text-indigo-800">
+                {carta.nome.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 space-y-1.5">
+              <p className="text-xl font-bold leading-snug text-indigo-900">{carta.nome}</p>
+              <div className="flex flex-wrap justify-center gap-1.5 sm:justify-start">
+                <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(carta.papel)}</span>
+                <span className={`${selo} ${carta.ativo ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                  {carta.ativo ? "Ativo" : "Inativo"}
+                </span>
+              </div>
+              {carta.funcoes && carta.funcoes.length > 0 && (
+                <p className="text-xs text-gray-600">
+                  <strong>Funções:</strong> {carta.funcoes.join(", ")}
+                </p>
+              )}
+              <p className="pt-1 text-xs text-gray-500">Válida até {fmt(carta.validade)}</p>
+            </div>
           </div>
 
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={carta.qr} alt="QR Code da carteirinha" className="mx-auto h-56 w-56 rounded-xl border border-gray-200" />
-
-          <p className="text-sm text-gray-500">Válida até {fmt(carta.validade)}</p>
+          <div className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-gray-200 bg-white p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={carta.qr} alt="QR Code da carteirinha" className="h-28 w-28" />
+            <span className="mt-1 text-[10px] font-medium text-gray-400">Validação</span>
+          </div>
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 print:hidden">
         <button className={botao} onClick={() => window.print()}>Imprimir / salvar em PDF</button>
-        <a className={`${botao} inline-block no-underline`} href={comBase("/")}>Voltar para a início</a>
+        <Link className={`${botaoSecundario} inline-block no-underline`} href={comBase("/perfil")}>Editar foto no perfil</Link>
+        <Link className={`${botaoSecundario} inline-block no-underline`} href={comBase("/")}>Voltar para o início</Link>
       </div>
     </main>
   );

@@ -17,7 +17,7 @@ type Grupo = { id: string; nome: string; areaId: string; area?: { nome: string }
 type Usuario = { id: string; nome: string; email: string; ativo: boolean; funcoes: { funcaoId: string }[] };
 type Celula = { recurso: string; papel: string; liberado: boolean };
 type Dados = {
-  igreja?: { nome: string; logo: string | null } | null;
+  igreja?: { nome: string; logo: string | null; endereco?: string | null } | null;
   areas: Area[]; cultos: Culto[]; grupos: Grupo[]; usuarios: Usuario[];
   perfil?: { gestor: boolean; liderLouvor?: boolean; liderGrupos: string[]; coordenadorAreas: string[]; euId: string };
   permissoes?: Celula[] | null; // matriz recurso × papel — só o ADMIN recebe
@@ -62,6 +62,7 @@ export default function Config() {
   const [editFuncao, setEditFuncao] = useState<{ id: string; nome: string }>();
   const [editGrupo, setEditGrupo] = useState<{ id: string; nome: string }>();
   const [nomeIgreja, setNomeIgreja] = useState("");
+  const [enderecoIgreja, setEnderecoIgreja] = useState("");
   const [selecaoMembros, setSelecaoMembros] = useState<Record<string, string[]>>({});
   const [matriz, setMatriz] = useState<Celula[]>([]);
   const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
@@ -219,10 +220,16 @@ export default function Config() {
             <input id="igreja-nome" className={campo} value={nomeIgreja} placeholder="Nome da igreja"
               onChange={(e) => setNomeIgreja(e.target.value)} />
           </div>
+          <div className="min-w-64 flex-1">
+            <label htmlFor="igreja-endereco" className={rotulo}>Endereço da igreja (exibido na carteirinha)</label>
+            <input id="igreja-endereco" className={campo} value={enderecoIgreja || dados?.igreja?.endereco || ""} placeholder="Rua, número, bairro, cidade"
+              onChange={(e) => setEnderecoIgreja(e.target.value)} />
+          </div>
           <button className={botao} onClick={async () => {
             if (nomeIgreja.trim().length < 2) { setOk(false); setMsg("Informe o nome da igreja."); return; }
-            if (await enviar({ tipo: "igreja", nome: nomeIgreja.trim() })) window.location.reload();
-          }}>Salvar nome</button>
+            const end = (enderecoIgreja || dados?.igreja?.endereco || "").trim();
+            if (await enviar({ tipo: "igreja", nome: nomeIgreja.trim(), endereco: end || null })) window.location.reload();
+          }}>Salvar igreja</button>
         </div>
         <Logo logo={dados?.igreja?.logo} />
       </section>

@@ -67,6 +67,7 @@ export const meuPerfilSchema = z.object({
   numero: numero.nullable().optional(),
   bairro: bairro.nullable().optional(),
   cidade: cidade.nullable().optional(),
+  foto: z.string().max(700_000, "Foto muito grande (máx. 500 KB).").nullable().optional(),
 });
 
 // Telefone só com dígitos (login por telefone compara assim).
@@ -316,6 +317,7 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
       ...(d.numero !== undefined ? { numero: d.numero?.trim() || null } : {}),
       ...(d.bairro !== undefined ? { bairro: d.bairro?.trim() || null } : {}),
       ...(d.cidade !== undefined ? { cidade: d.cidade?.trim() || null } : {}),
+      ...(d.foto !== undefined ? { foto: d.foto || null } : {}),
     },
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,

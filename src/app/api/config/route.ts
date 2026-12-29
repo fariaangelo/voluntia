@@ -19,7 +19,7 @@ const vagaInput = z.object({
   ativaPorPadrao: z.boolean().default(true),
 });
 const acao = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("igreja"), nome: z.string().trim().min(2, "Informe o nome da igreja").max(120) }),
+  z.object({ tipo: z.literal("igreja"), nome: z.string().trim().min(2, "Informe o nome da igreja").max(120), endereco: z.string().trim().max(300).optional().nullable() }),
   z.object({ tipo: z.literal("area"), id: z.string().optional(), nome }),
   z.object({ tipo: z.literal("area_excluir"), id: z.string() }),
   z.object({ tipo: z.literal("funcao"), id: z.string().optional(), areaId: z.string(), nome }),
@@ -136,7 +136,7 @@ export const GET = rota(async () => {
   );
   const { igrejaId } = ctx;
   const [igreja, areas, cultos, grupos, usuarios, regras, indisponibilidades] = await Promise.all([
-    prisma.igreja.findUnique({ where: { id: igrejaId }, select: { nome: true, logo: true } }),
+    prisma.igreja.findUnique({ where: { id: igrejaId }, select: { nome: true, logo: true, endereco: true } }),
     prisma.area.findMany({
       where: { igrejaId }, orderBy: { nome: "asc" },
       include: { funcoes: { orderBy: { nome: "asc" }, include: { usuarios: { select: { usuarioId: true } } } } },
@@ -215,7 +215,10 @@ export const POST = rota(async (req: Request) => {
 
   if (d.tipo === "igreja") {
     // Nome exibido no topo/login (a criação da igreja é em /setup, primeira instalação).
-    id = (await prisma.igreja.update({ where: { id: igrejaId }, data: { nome: d.nome } })).id;
+    id = (await prisma.igreja.update({
+      where: { id: igrejaId },
+      data: { nome: d.nome, ...(d.endereco !== undefined ? { endereco: d.endereco?.trim() || null } : {}) },
+    })).id;
   } else if (d.tipo === "area" || d.tipo === "area_excluir") {
     if (d.tipo === "area_excluir") {
       const area = await prisma.area.findFirst({ where: { id: d.id, igrejaId } });

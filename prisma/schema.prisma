@@ -61,6 +61,7 @@ enum ModalidadeCulto {
 // ---------- Igreja e usuários ----------
 model Igreja {
   logo     String?
+  endereco String? @db.Text
   id       String   @id @default(cuid())
   nome     String
   criadaEm DateTime @default(now())
@@ -93,6 +94,7 @@ model Usuario {
   totpRecoveryHashes String?  @map("totp_recovery_hashes") // JSON: hashes SHA-256 dos códigos de recuperação (uso único)
   papelGlobal     PapelGlobal @default(MEMBRO) @map("papel_global")
   ativo           Boolean     @default(true)
+  foto            String?     @db.Text
   dataNascimento  DateTime?   @db.Date @map("data_nascimento") // aniversariantes do mês na home (nullable p/ instalações existentes)
   endereco        String?     @db.Text // rua/logradouro do membro (nullable)
   numero          String?     @db.Text // número (nullable)
