@@ -62,12 +62,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="text-[15px] leading-normal">
         {/* Tema claro/escuro salvo: aplica antes da primeira pintura (evita flash) */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('tema');if(t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}` }} />
-        <header className="topo">
+        <header className="topo print:hidden">
           <MenuPrincipal igreja={igreja} nome={nome} />
         </header>
         <ServiceWorker />
         {children}
-        <footer className="mx-auto w-full max-w-6xl px-4 pb-6 pt-2 text-center text-xs text-gray-500">
+        <footer className="mx-auto w-full max-w-6xl px-4 pb-6 pt-2 text-center text-xs text-gray-500 print:hidden">
           Voluntia <strong className="font-semibold text-gray-600">v{versaoInstalada()}</strong> · Desenvolvido por Ângelo Faria · Distribuído sob a licença{" "}
           <a className="underline hover:text-indigo-700" href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noreferrer">
             PolyForm Noncommercial 1.0.0

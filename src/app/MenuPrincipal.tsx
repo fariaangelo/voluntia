@@ -324,7 +324,7 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
           )}
 
           {/* Mobile: navegação inferior fixa, ao alcance do polegar. */}
-          <nav aria-label="Navegação principal" className="nav-inferior fixed inset-x-0 bottom-0 z-30 md:hidden"
+          <nav aria-label="Navegação principal" className="nav-inferior fixed inset-x-0 bottom-0 z-30 md:hidden print:hidden"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
             <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${principais.length}, minmax(0, 1fr))` }}>
               {principais.map((i) => (
