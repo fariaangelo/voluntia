@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { fetchApi } from "@/lib/api-client";
 import { cartao, selo, rotuloPapel, ehGestorPapel, comBase } from "@/lib/ui";
 import AvisoConfirmacao from "./AvisoConfirmacao";
@@ -66,7 +67,22 @@ export default function Home() {
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
-      {usuario === undefined && <p className={cartao}>Carregando…</p>}
+      {usuario === undefined && (
+        <div className="space-y-4" aria-busy="true" aria-label="Carregando painel">
+          <div className="h-6 w-48 animate-pulse rounded-md bg-gray-200" />
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className={`${cartao} flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3 sm:p-4`}>
+                <div className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-gray-200 sm:h-12 sm:w-12" />
+                <div className="w-full space-y-2">
+                  <div className="h-4 w-24 animate-pulse rounded bg-gray-200" />
+                  <div className="hidden h-3 w-full animate-pulse rounded bg-gray-100 sm:block" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {usuario === null && (
         <>
@@ -81,10 +97,10 @@ export default function Home() {
               Confirme presença nos cultos, ensaie os louvores com letra e cifra, acompanhe os alunos da
               Escola Bíblica e use sua carteirinha digital — direto do celular.
             </p>
-            <a href={comBase("/login")}
+            <Link href={comBase("/login")}
               className="mt-5 inline-block rounded-lg bg-white px-5 py-2.5 font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50">
               Entrar no app
-            </a>
+            </Link>
             <p className="mt-3 text-xs text-blue-200">Acesso restrito aos membros e à equipe da igreja.</p>
           </section>
         </>
@@ -101,7 +117,7 @@ export default function Home() {
           {usuario.deveTrocarSenha && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 font-semibold text-amber-800">
               Você ainda está com a senha temporária.{" "}
-              <a className="underline" href={comBase("/trocar-senha")}>Trocar minha senha</a>
+              <Link className="underline" href={comBase("/trocar-senha")}>Trocar minha senha</Link>
             </p>
           )}
           <AvisoConfirmacao />
@@ -110,7 +126,7 @@ export default function Home() {
               Desktop (sm+): cartões na horizontal com a descrição, como antes. */}
           <nav className="grid grid-cols-2 gap-2.5 sm:gap-3" aria-label="Atalhos do aplicativo">
             {itens.map((i) => (
-              <a key={i.href} href={comBase(i.href)}
+              <Link key={i.href} href={comBase(i.href)}
                 className={`${cartao} group flex flex-col items-start gap-2 p-3 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md active:translate-y-px sm:flex-row sm:items-start sm:gap-3 sm:p-4`}>
                 <img src={comBase(`/icons/${i.icone}`)} alt="" className="h-10 w-10 shrink-0 rounded-xl sm:h-12 sm:w-12" />
                 <span className="w-full min-w-0 flex-1">
@@ -120,7 +136,7 @@ export default function Home() {
                   </span>
                   <span className="mt-1 hidden text-sm font-normal text-gray-600 sm:block">{i.desc}</span>
                 </span>
-              </a>
+              </Link>
             ))}
           </nav>
 

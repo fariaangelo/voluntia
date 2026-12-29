@@ -1,9 +1,35 @@
 import "./globals.css";
+import { Open_Sans, Poppins } from "next/font/google";
+import { unstable_cache } from "next/cache";
 import { comBase } from "@/lib/ui";
 import { prisma } from "@/lib/prisma";
 import { versaoInstalada } from "@/server/services/atualizacao.service";
 import MenuPrincipal from "./MenuPrincipal";
 import ServiceWorker from "./ServiceWorker";
+
+const openSans = Open_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-open-sans",
+  display: "swap",
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+
+const obterIgreja = unstable_cache(
+  async () => {
+    const rows = await prisma.$queryRaw<{ nome: string; temLogo: boolean }[]>`
+      SELECT nome, logo IS NOT NULL AS "temLogo" FROM igrejas ORDER BY "criadaEm" ASC LIMIT 1`;
+    return rows[0] ?? null;
+  },
+  ["layout-igreja"],
+  { revalidate: 60, tags: ["igreja"] }
+);
 
 export const metadata = {
   title: "Voluntia",
@@ -25,16 +51,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let igreja: { nome: string; temLogo: boolean } | null = null;
   try {
     // Só pergunta se há logo (sem trazer o base64): a imagem vem de /api/logo, com cache.
-    const rows = await prisma.$queryRaw<{ nome: string; temLogo: boolean }[]>`
-      SELECT nome, logo IS NOT NULL AS "temLogo" FROM igrejas ORDER BY "criadaEm" ASC LIMIT 1`;
-    igreja = rows[0] ?? null;
+    igreja = await obterIgreja();
   } catch (e) {
     // Não derruba a página se o banco estiver fora, mas deixa o erro visível no log
     // (foi assim que a falta da coluna "logo" ficou invisível por um tempo).
     console.error("layout: não foi possível carregar nome/logo da igreja", e);
   }
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" className={`${openSans.variable} ${poppins.variable}`} suppressHydrationWarning>
       <body className="text-[15px] leading-normal">
         {/* Tema claro/escuro salvo: aplica antes da primeira pintura (evita flash) */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('tema');if(t==='escuro'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}` }} />
