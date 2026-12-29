@@ -30,11 +30,11 @@ export default function CarteirinhaDigital() {
     })();
   }, []);
 
-  if (erro) return <main className="mx-auto w-full max-w-4xl p-4 sm:p-6"><p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-800">{erro}</p></main>;
-  if (!carta) return <main className="mx-auto w-full max-w-4xl p-4 sm:p-6"><p className={cartao}>Gerando carteirinha…</p></main>;
+  if (erro) return <main className="mx-auto w-full max-w-6xl p-4 sm:p-6"><p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-800">{erro}</p></main>;
+  if (!carta) return <main className="mx-auto w-full max-w-6xl p-4 sm:p-6"><p className={cartao}>Gerando carteirinha…</p></main>;
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-indigo-900">Carteirinha digital</h1>
       <p className="text-sm text-gray-600">
         Apresente o QR Code para conferência. O código é assinado, vale por 1 ano e pode ser lido pela câmera do celular.
@@ -70,9 +70,9 @@ export default function CarteirinhaDigital() {
               </div>
             )}
             <div className="min-w-0 space-y-1.5">
-              <p className="text-xl font-bold leading-snug text-indigo-900">{carta.nome}</p>
+              <p className="break-words text-xl font-bold leading-snug text-indigo-900">{carta.nome}</p>
               <div className="flex flex-wrap justify-center gap-1.5 sm:justify-start">
-                <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(carta.papel)}</span>
+                <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(carta.papel, (carta as { tipoNome?: string | null }).tipoNome)}</span>
                 <span className={`${selo} ${carta.ativo ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
                   {carta.ativo ? "Ativo" : "Inativo"}
                 </span>

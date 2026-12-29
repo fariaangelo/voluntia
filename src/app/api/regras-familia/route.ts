@@ -2,7 +2,7 @@ import { z } from "zod";
 import { rota, lerJson, HttpError } from "@/server/http";
 import { prisma } from "@/lib/prisma";
 import { exigirUsuario } from "@/server/auth/session";
-import { ehPastor, ehLiderLouvor, podeAdministrar, type Contexto } from "@/server/auth/permissoes";
+import { ehPastor, ehLiderLouvorEfetivo, podeAdministrar, podeAcesso, type Contexto } from "@/server/auth/permissoes";
 
 const grupoSchema = z.object({
   id: z.string().min(1).optional(),
@@ -12,7 +12,7 @@ const grupoSchema = z.object({
 });
 
 function podeGerenciar(ctx: Contexto) {
-  return podeAdministrar(ctx) || ehPastor(ctx) || ehLiderLouvor(ctx);
+  return podeAdministrar(ctx) || ehPastor(ctx) || ehLiderLouvorEfetivo(ctx) || podeAcesso(ctx, "escalas");
 }
 
 export const GET = rota(async () => {

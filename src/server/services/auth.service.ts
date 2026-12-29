@@ -7,7 +7,7 @@ import { registrarAuditoria } from "@/server/audit";
 import { assinarAcesso, assinarDesafioMfa, sha256Hex, tokenAleatorio, verificarDesafioMfa } from "@/server/auth/tokens";
 import { gerarSegredoTotp, urlOtpauth, verificarTotp } from "@/server/auth/totp";
 import { cifrarSegredo, descifrarSegredo } from "@/server/mail/mailer";
-import { exigir, ehGestorOuPastor, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeUsarMfa, type Contexto } from "@/server/auth/permissoes";
 import { criarLimitador } from "@/server/auth/rate-limit";
 
 const JANELA = 15 * 60_000;
@@ -21,7 +21,7 @@ const obterHashFalso = () => (hashFalso ??= hashSenha("senha-falsa-para-tempo-co
 
 type UsuarioSessao = {
   id: string; nome: string; email: string; apelido: string | null; telefone: string | null;
-  papelGlobal: "ADMIN" | "PASTOR" | "LIDER_LOUVOR" | "MEMBRO"; deveTrocarSenha: boolean;
+  papelGlobal: string; tipoNome?: string; deveTrocarSenha: boolean;
 };
 
 export async function emitirSessao(u: { id: string; papelGlobal: string }, familiaId: string = randomUUID()) {
@@ -124,7 +124,7 @@ export async function trocarSenha(ctx: { id: string }, senhaAtual: string, novaS
 }
 
 // ---------- MFA (TOTP) para gestores ----------
-const sessaoDe = (u: { id: string; nome: string; email: string; apelido: string | null; telefone: string | null; papelGlobal: "ADMIN" | "PASTOR" | "LIDER_LOUVOR" | "MEMBRO"; deveTrocarSenha: boolean }): UsuarioSessao => ({
+const sessaoDe = (u: { id: string; nome: string; email: string; apelido: string | null; telefone: string | null; papelGlobal: string; deveTrocarSenha: boolean }): UsuarioSessao => ({
   id: u.id, nome: u.nome, email: u.email, apelido: u.apelido, telefone: u.telefone,
   papelGlobal: u.papelGlobal, deveTrocarSenha: u.deveTrocarSenha,
 });
@@ -170,7 +170,7 @@ export async function verificarMfa(mfaToken: string, codigo: string, ip: string)
 }
 
 export async function iniciarMfa(ctx: Contexto) {
-  exigir(ehGestorOuPastor(ctx), "A verificação em duas etapas é para administradores e pastores.");
+  exigir(podeUsarMfa(ctx), "A verificação em duas etapas é para administradores, pastores e gestores.");
   const u = await prisma.usuario.findUnique({ where: { id: ctx.id } });
   if (!u) throw new HttpError(401, "Sessão inválida.");
   const secret = gerarSegredoTotp();
@@ -183,7 +183,7 @@ export async function iniciarMfa(ctx: Contexto) {
 }
 
 export async function confirmarMfa(ctx: Contexto, codigo: string) {
-  exigir(ehGestorOuPastor(ctx), "A verificação em duas etapas é para administradores e pastores.");
+  exigir(podeUsarMfa(ctx), "A verificação em duas etapas é para administradores, pastores e gestores.");
   const u = await prisma.usuario.findUnique({ where: { id: ctx.id } });
   if (!u?.totpSecretEnc) throw new HttpError(400, "Inicie a ativação antes de confirmar.");
   const segredo = descifrarSegredo(u.totpSecretEnc);
@@ -198,7 +198,7 @@ export async function confirmarMfa(ctx: Contexto, codigo: string) {
 }
 
 export async function desativarMfa(ctx: Contexto, senhaAtual: string, codigo: string) {
-  exigir(ehGestorOuPastor(ctx), "A verificação em duas etapas é para administradores e pastores.");
+  exigir(podeUsarMfa(ctx), "A verificação em duas etapas é para administradores, pastores e gestores.");
   const u = await prisma.usuario.findUnique({ where: { id: ctx.id } });
   if (!u?.totpAtivo) throw new HttpError(400, "A verificação em duas etapas já está desativada.");
   if (!u.senhaHash || !(await verificarSenha(u.senhaHash, senhaAtual)))

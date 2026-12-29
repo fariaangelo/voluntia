@@ -70,7 +70,7 @@ export default function MinhasEscalas() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">Minhas escalas</h1>
       <p className="text-gray-600">Seus próximos cultos, com as suas funções e os louvores de cada um para ensaiar.</p>
       {eventos && <AvisoConfirmacao pendencias={pendencias} />}
@@ -101,7 +101,7 @@ export default function MinhasEscalas() {
             {e.escalas.map((x) => {
               const st = STATUS[x.status] ?? STATUS.PENDENTE;
               return (
-                <span key={x.id} className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full bg-gray-50 px-3 py-1.5 ring-1 ring-gray-200">
+                <span key={x.id} className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-gray-50 px-3 py-1.5 ring-1 ring-gray-200">
                   <strong className="min-w-0 break-words">{x.funcao.nome}{x.grupo?.nome ? ` · ${x.grupo.nome}` : ""}</strong>
                   <span className={`${selo} ${st.classe}`}>{st.texto}</span>
                   {x.status === "PENDENTE" && (
@@ -138,7 +138,7 @@ export default function MinhasEscalas() {
                         {itens.map((item, idx) => (
                           <li key={item.id} className="flex items-baseline gap-2">
                             <span className="w-6 shrink-0 font-bold text-gray-500">{idx + 1}.</span>
-                            <span className="min-w-0">
+                            <span className="min-w-0 break-words">
                               <a href={comBase(`/musicas/${item.musica.id}`)} className="font-semibold text-indigo-800 hover:underline">
                                 {item.musica.titulo}
                               </a>
@@ -165,7 +165,7 @@ export default function MinhasEscalas() {
                     {e.musicas.filter((i) => !i.grupoId).map((item, idx) => (
                       <li key={item.id} className="flex items-baseline gap-2">
                         <span className="w-6 shrink-0 font-bold text-gray-500">{idx + 1}.</span>
-                        <span className="min-w-0">
+                        <span className="min-w-0 break-words">
                           <a href={comBase(`/musicas/${item.musica.id}`)} className="font-semibold text-indigo-800 hover:underline">
                             {item.musica.titulo}
                           </a>

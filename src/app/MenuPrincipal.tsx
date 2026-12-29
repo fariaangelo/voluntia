@@ -79,9 +79,9 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
         if (u.deveTrocarSenha) { setBloqueado(true); return; }
         setPerfil({
           nome: u.nome ?? "",
-          gestor: ehGestorPapel(u.papelGlobal ?? ""),
+          gestor: ehGestorPapel(u.papelGlobal ?? "", u.acessoTotal),
           liderOuCoordenador:
-            u.papelGlobal === "PASTOR" ||
+            u.papelGlobal === "PASTOR" || u.papelGlobal === "LIDER_LOUVOR" ||
             Object.values(u.grupos ?? {}).includes("LIDER") ||
             Object.values(u.areas ?? {}).includes("COORDENADOR"),
           acessos: u.acessos ?? [],
@@ -190,16 +190,16 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
 
   return (
     <>
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-3 sm:px-4">
-        <Link href={comBase("/")} className="flex min-w-0 flex-1 items-center gap-3 font-bold">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <Link href={comBase("/")} className="flex min-w-0 flex-1 items-center gap-2 font-bold sm:gap-3">
           {igreja?.temLogo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={comBase("/api/logo")} alt="" className="h-10 w-auto max-w-36 shrink-0 rounded-lg bg-white p-1 object-contain" />
+            <img src={comBase("/api/logo")} alt="" className="h-10 w-auto max-w-24 shrink-0 rounded-lg bg-white p-1 object-contain sm:max-w-36" />
           )}
           <span className="truncate text-sm sm:text-base" title={igreja?.nome ?? nome}>{igreja?.nome ?? nome}</span>
         </Link>
         {carregado && perfil && !semMenu && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button onClick={() => setNotifAbertas((v) => !v)} aria-expanded={notifAbertas}
               aria-label={naoLidas > 0 ? `Notificações (${naoLidas} não lidas)` : "Notificações"}
               className="relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25 active:translate-y-px">

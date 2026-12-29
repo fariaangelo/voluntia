@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeGerirMembros, podeAcesso, ehAdmin, ehPastor, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeGerirMembros, ehAdmin, type Contexto } from "@/server/auth/permissoes";
+import { chaveLegada, obterTipoPadrao, resolverTipoMembro } from "@/server/services/tipos-membro.service";
 import { gerarSenhaTemporaria, hashSenha, rejeitarSeVazada, validarSenha, verificarSenha } from "@/server/auth/password";
 import { exigirEmailReal } from "@/server/auth/email";
 import { emailDeTeste, MENSAGEM_EMAIL_REAL } from "@/lib/email";
@@ -22,10 +23,12 @@ const numero = z.string().trim().max(20);
 const bairro = z.string().trim().max(120);
 const cidade = z.string().trim().max(120);
 const apelidoInput = z.string().trim().max(40).nullable().optional();
-const papel = z.enum(["ADMIN", "PASTOR", "LIDER_LOUVOR", "MEMBRO"]);
+// Compatibilidade: aceita tipoMembroId (novo) ou papelGlobal (chave legada).
+const papelLegado = z.enum(["ADMIN", "PASTOR", "LIDER_LOUVOR", "MEMBRO"]).optional();
 
 export const criarUsuarioSchema = z.object({
-  nome, email: emailConta, telefone, apelido: apelidoInput, papelGlobal: papel.default("MEMBRO"),
+  nome, email: emailConta, telefone, apelido: apelidoInput,
+  tipoMembroId: z.string().trim().min(1).optional(), papelGlobal: papelLegado,
   senha: z.string().min(1).max(128),
   dataNascimento: dataNasc.optional(),
   endereco: endereco.optional(),
@@ -33,10 +36,10 @@ export const criarUsuarioSchema = z.object({
   bairro: bairro.optional(),
   cidade: cidade.optional(),
 });
-// Pré-cadastro: só nome, papel, funções e grupos — sem e-mail real nem senha ainda.
+// Pré-cadastro: só nome, tipo, funções e grupos — sem e-mail real nem senha ainda.
 // A pessoa pode ser escalada desde já; ao se cadastrar, assume este mesmo registro.
 export const preCadastroSchema = z.object({
-  nome, papelGlobal: papel.default("MEMBRO"),
+  nome, tipoMembroId: z.string().trim().min(1).optional(), papelGlobal: papelLegado,
   funcaoIds: z.array(z.string()).max(200).optional(),
   grupoIds: z.array(z.string()).max(100).optional(),
 });
@@ -45,7 +48,7 @@ export const atualizarUsuarioSchema = z.object({
   email: email.optional(),
   apelido: apelidoInput,
   telefone: z.string().trim().max(30).nullable().optional(),
-  papelGlobal: papel.optional(),
+  tipoMembroId: z.string().trim().min(1).optional(), papelGlobal: papelLegado,
   ativo: z.boolean().optional(),
   dataNascimento: dataNasc.nullable().optional(),
   endereco: endereco.nullable().optional(),
@@ -72,6 +75,33 @@ export const meuPerfilSchema = z.object({
 
 // Telefone só com dígitos (login por telefone compara assim).
 const normalizarTelefone = (t?: string | null) => (t ? t.replace(/\D/g, "") || null : null);
+
+const tipoSelect = { id: true, nome: true, chave: true, protegido: true, acessoTotal: true, padrao: true } as const;
+type TipoResumo = { id: string; nome: string; chave: string; protegido: boolean; acessoTotal: boolean; padrao: boolean };
+
+function exporUsuario<T extends { papelGlobal: string; tipoMembro?: TipoResumo | null }>(u: T) {
+  return {
+    ...u,
+    papelGlobal: u.tipoMembro?.chave ?? u.papelGlobal,
+    tipoNome: u.tipoMembro?.nome ?? null,
+  };
+}
+const ehTipoAdmin = (tipo: { acessoTotal?: boolean } | null | undefined, papelLegado?: string) =>
+  !!tipo?.acessoTotal || papelLegado === "ADMIN";
+
+async function contarAdminsAtivos(igrejaId: string, ignorarId?: string) {
+  return prisma.usuario.count({
+    where: {
+      igrejaId,
+      ativo: true,
+      ...(ignorarId ? { NOT: { id: ignorarId } } : {}),
+      OR: [
+        { tipoMembro: { acessoTotal: true } },
+        { tipoMembroId: null, papelGlobal: "ADMIN" },
+      ],
+    },
+  });
+}
 
 /** Apelido de login: minúsculo, sem "@", 3–30 letras/números e . _ - */
 export function normalizarApelido(v?: string | null): string | null {
@@ -104,25 +134,28 @@ async function assertTelefoneLivre(igrejaId: string, tel: string | null, excluir
 
 export async function listarUsuarios(ctx: Contexto) {
   exigir(podeGerirMembros(ctx));
-  return prisma.usuario.findMany({
+  const usuarios = await prisma.usuario.findMany({
     where: { igrejaId: ctx.igrejaId },
     orderBy: [{ ativo: "desc" }, { nome: "asc" }],
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
+      tipoMembroId: true, tipoMembro: { select: tipoSelect },
       ativo: true, emailVerificado: true, preCadastro: true, deveTrocarSenha: true, ultimoLogin: true, criadoEm: true,
       dataNascimento: true, endereco: true, numero: true, bairro: true, cidade: true,
       funcoes: { select: { funcaoId: true } },
       gruposMembro: { select: { grupoId: true, papel: true } },
     },
   });
+  return usuarios.map((u) => exporUsuario(u));
 }
 
 // Cadastro direto pelo administrador (a pessoa recebe a senha dele e troca quando quiser).
 export async function criarUsuario(ctx: Contexto, dados: unknown) {
   exigir(podeGerirMembros(ctx));
   const d = criarUsuarioSchema.parse(dados);
-  // Só o ADMIN cria conta ADMIN (o pastor gerencia membros, mas não distribui administrador).
-  if (!ehAdmin(ctx) && d.papelGlobal === "ADMIN")
+  const tipo = await resolverTipoMembro(ctx.igrejaId, d);
+  // Só o ADMIN cria conta de administrador (quem gerencia membros não distribui ADMIN).
+  if (!ehAdmin(ctx) && ehTipoAdmin(tipo))
     throw new HttpError(403, "Só o administrador pode criar contas de administrador.");
   const erroSenha = validarSenha(d.senha, { email: d.email, nome: d.nome });
   if (erroSenha) throw new HttpError(400, erroSenha);
@@ -135,7 +168,7 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
   const usuario = await prisma.usuario.create({
     data: {
       igrejaId: ctx.igrejaId, nome: d.nome, email: d.email, apelido,
-      telefone: tel, papelGlobal: d.papelGlobal,
+      telefone: tel, tipoMembroId: tipo.id, papelGlobal: chaveLegada(tipo.chave),
       dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null,
       endereco: d.endereco ?? null,
       numero: d.numero ?? null,
@@ -144,16 +177,19 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
       senhaHash: await hashSenha(d.senha),
       emailVerificado: false, // confirmação por e-mail prova que o endereço existe
     },
-    select: { id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true, ativo: true, emailVerificado: true },
+    select: {
+      id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
+      tipoMembroId: true, tipoMembro: { select: tipoSelect }, ativo: true, emailVerificado: true,
+    },
   });
   await registrarAuditoria({
     usuarioId: ctx.id, entidade: "usuario", entidadeId: usuario.id, acao: "criar_direto",
-    detalhes: { email: d.email, papelGlobal: d.papelGlobal },
+    detalhes: { email: d.email, tipoMembroId: tipo.id, tipoChave: tipo.chave, tipoNome: tipo.nome },
   });
   const confirmacaoEnviada = await enviarConfirmacao({
     id: usuario.id, nome: usuario.nome, email: usuario.email, igrejaId: ctx.igrejaId,
   });
-  return { ...usuario, confirmacaoEnviada };
+  return { ...exporUsuario(usuario), confirmacaoEnviada };
 }
 
 // Pré-cadastro pelo administrador: nome + papel + funções/grupos, sem e-mail real nem senha.
@@ -162,7 +198,8 @@ export async function criarUsuario(ctx: Contexto, dados: unknown) {
 export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
   exigir(podeGerirMembros(ctx));
   const d = preCadastroSchema.parse(dados);
-  if (!ehAdmin(ctx) && d.papelGlobal === "ADMIN")
+  const tipo = await resolverTipoMembro(ctx.igrejaId, d);
+  if (!ehAdmin(ctx) && ehTipoAdmin(tipo))
     throw new HttpError(403, "Só o administrador pode criar pré-cadastros de administrador.");
   const funcaoIds = [...new Set(d.funcaoIds ?? [])];
   const grupoIds = [...new Set(d.grupoIds ?? [])];
@@ -179,42 +216,48 @@ export async function criarPreCadastro(ctx: Contexto, dados: unknown) {
   const usuario = await prisma.usuario.create({
     data: {
       igrejaId: ctx.igrejaId, nome: d.nome, email: emailPlaceholder,
-      papelGlobal: d.papelGlobal, senhaHash: null, emailVerificado: false, preCadastro: true,
+      tipoMembroId: tipo.id, papelGlobal: chaveLegada(tipo.chave),
+      senhaHash: null, emailVerificado: false, preCadastro: true,
       funcoes: funcaoIds.length ? { create: funcaoIds.map((funcaoId) => ({ funcaoId })) } : undefined,
       gruposMembro: grupoIds.length
         ? { create: grupoIds.map((grupoId) => ({ grupoId, papel: "MEMBRO" as const })) }
         : undefined,
     },
     select: {
-      id: true, nome: true, email: true, papelGlobal: true, ativo: true,
-      emailVerificado: true, preCadastro: true,
+      id: true, nome: true, email: true, papelGlobal: true, tipoMembroId: true,
+      tipoMembro: { select: tipoSelect }, ativo: true, emailVerificado: true, preCadastro: true,
     },
   });
   await registrarAuditoria({
     usuarioId: ctx.id, entidade: "usuario", entidadeId: usuario.id, acao: "criar_pre_cadastro",
-    detalhes: { nome: d.nome, papelGlobal: d.papelGlobal, funcaoIds, grupoIds },
+    detalhes: { nome: d.nome, tipoMembroId: tipo.id, tipoChave: tipo.chave, tipoNome: tipo.nome, funcaoIds, grupoIds },
   });
-  return usuario;
+  return exporUsuario(usuario);
 }
 
 export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown) {
   exigir(podeGerirMembros(ctx));
   const d = atualizarUsuarioSchema.parse(dados);
-  const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
+  const alvo = await prisma.usuario.findFirst({
+    where: { id, igrejaId: ctx.igrejaId },
+    include: { tipoMembro: { select: tipoSelect } },
+  });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
-  // Trava do pastor: não mexe em conta ADMIN e não promove ninguém a ADMIN.
-  if (!ehAdmin(ctx) && (alvo.papelGlobal === "ADMIN" || d.papelGlobal === "ADMIN"))
+  const novoTipo = d.tipoMembroId !== undefined || d.papelGlobal !== undefined
+    ? await resolverTipoMembro(ctx.igrejaId, d)
+    : undefined;
+  const alvoAdmin = ehTipoAdmin(alvo.tipoMembro, alvo.papelGlobal);
+  // Trava de quem gerencia membros sem ser ADMIN: não mexe em conta ADMIN nem promove a ADMIN.
+  if (!ehAdmin(ctx) && (alvoAdmin || ehTipoAdmin(novoTipo)))
     throw new HttpError(403, "Só o administrador pode alterar contas de administrador.");
 
-  const vaiPerderGestor = alvo.papelGlobal === "ADMIN" && alvo.ativo
-    && (d.papelGlobal === "MEMBRO" || d.ativo === false);
+  const vaiPerderGestor = alvoAdmin && alvo.ativo
+    && (d.ativo === false || (!!novoTipo && !novoTipo.acessoTotal));
   if (vaiPerderGestor) {
     if (alvo.id === ctx.id && d.ativo === false)
       throw new HttpError(400, "Você não pode desativar a si mesmo.");
-    const adminsAtivos = await prisma.usuario.count({
-      where: { igrejaId: ctx.igrejaId, papelGlobal: "ADMIN", ativo: true },
-    });
-    if (adminsAtivos <= 1)
+    const outrosAdmins = await contarAdminsAtivos(ctx.igrejaId, alvo.id);
+    if (outrosAdmins < 1)
       throw new HttpError(400, "É preciso manter pelo menos um administrador ativo. Promova outro membro a administrador primeiro.");
   }
 
@@ -247,7 +290,9 @@ export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown
         ...(d.email !== undefined ? { email: d.email, ...(emailMudou ? { emailVerificado: false } : {}) } : {}),
         ...(apelidoNovo !== undefined ? { apelido: apelidoNovo } : {}),
         ...(telefoneNovo !== undefined ? { telefone: telefoneNovo } : {}),
-        ...(d.papelGlobal !== undefined ? { papelGlobal: d.papelGlobal } : {}),
+        ...(novoTipo !== undefined
+          ? { tipoMembroId: novoTipo.id, papelGlobal: chaveLegada(novoTipo.chave) }
+          : {}),
         ...(d.ativo !== undefined ? { ativo: d.ativo } : {}),
         ...(d.dataNascimento !== undefined
           ? { dataNascimento: d.dataNascimento ? paraData(d.dataNascimento) : null }
@@ -257,7 +302,10 @@ export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown
         ...(d.bairro !== undefined ? { bairro: d.bairro } : {}),
         ...(d.cidade !== undefined ? { cidade: d.cidade } : {}),
       },
-      select: { id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true, ativo: true, emailVerificado: true, deveTrocarSenha: true },
+      select: {
+        id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
+        tipoMembroId: true, tipoMembro: { select: tipoSelect }, ativo: true, emailVerificado: true, deveTrocarSenha: true,
+      },
     });
     if (funcaoIds !== undefined) {
       await tx.usuarioFuncao.deleteMany({ where: { usuarioId: alvo.id } });
@@ -279,15 +327,15 @@ export async function atualizarUsuario(ctx: Contexto, id: string, dados: unknown
   });
   await registrarAuditoria({
     usuarioId: ctx.id, entidade: "usuario", entidadeId: usuario.id, acao: "atualizar",
-    detalhes: { papelGlobal: usuario.papelGlobal, ativo: usuario.ativo },
+    detalhes: { tipoChave: usuario.tipoMembro?.chave ?? usuario.papelGlobal, tipoNome: usuario.tipoMembro?.nome ?? null, ativo: usuario.ativo },
   });
   if (emailMudou && usuario.emailVerificado === false) {
     const enviado = await enviarConfirmacao({
       id: usuario.id, nome: usuario.nome, email: usuario.email, igrejaId: alvo.igrejaId,
     });
-    return { ...usuario, confirmacaoEnviada: enviado };
+    return { ...exporUsuario(usuario), confirmacaoEnviada: enviado };
   }
-  return usuario;
+  return exporUsuario(usuario);
 }
 
 // O próprio membro atualiza seus dados cadastrais (nome, apelido, e-mail, telefone).
@@ -321,8 +369,9 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
     },
     select: {
       id: true, nome: true, email: true, apelido: true, telefone: true, papelGlobal: true,
+      tipoMembroId: true, tipoMembro: { select: tipoSelect },
       dataNascimento: true, endereco: true, numero: true, bairro: true, cidade: true,
-      ativo: true, deveTrocarSenha: true, emailVerificado: true,
+      ativo: true, deveTrocarSenha: true, emailVerificado: true, totpAtivo: true,
     },
   });
   await registrarAuditoria({
@@ -333,9 +382,9 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
     const confirmacaoEnviada = await enviarConfirmacao({
       id: usuario.id, nome: usuario.nome, email: usuario.email, igrejaId: alvo.igrejaId,
     });
-    return { ...usuario, confirmacaoEnviada };
+    return { ...exporUsuario(usuario), confirmacaoEnviada };
   }
-  return usuario;
+  return exporUsuario(usuario);
 }
 
 // Exclusão permanente da conta (sem desativar): apaga o usuário e os vínculos em cascata
@@ -343,16 +392,18 @@ export async function atualizarMeuPerfil(ctx: Contexto, dados: unknown) {
 // nesses casos o caminho é remover a pessoa das escalas/regras antes de excluir.
 export async function excluirUsuario(ctx: Contexto, id: string) {
   exigir(podeGerirMembros(ctx));
-  const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
+  const alvo = await prisma.usuario.findFirst({
+    where: { id, igrejaId: ctx.igrejaId },
+    include: { tipoMembro: { select: tipoSelect } },
+  });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
   if (alvo.id === ctx.id) throw new HttpError(400, "Você não pode excluir a si mesmo.");
-  if (!ehAdmin(ctx) && alvo.papelGlobal === "ADMIN")
+  const alvoAdmin = ehTipoAdmin(alvo.tipoMembro, alvo.papelGlobal);
+  if (!ehAdmin(ctx) && alvoAdmin)
     throw new HttpError(403, "Só o administrador pode excluir contas de administrador.");
-  if (alvo.papelGlobal === "ADMIN" && alvo.ativo) {
-    const adminsAtivos = await prisma.usuario.count({
-      where: { igrejaId: ctx.igrejaId, papelGlobal: "ADMIN", ativo: true },
-    });
-    if (adminsAtivos <= 1)
+  if (alvoAdmin && alvo.ativo) {
+    const outrosAdmins = await contarAdminsAtivos(ctx.igrejaId, alvo.id);
+    if (outrosAdmins < 1)
       throw new HttpError(400, "É preciso manter pelo menos um administrador ativo.");
   }
   const [escalas, regras] = await Promise.all([
@@ -364,7 +415,7 @@ export async function excluirUsuario(ctx: Contexto, id: string) {
   await prisma.usuario.delete({ where: { id: alvo.id } });
   await registrarAuditoria({
     usuarioId: ctx.id, entidade: "usuario", entidadeId: alvo.id, acao: "excluir",
-    detalhes: { email: alvo.email, papelGlobal: alvo.papelGlobal },
+    detalhes: { email: alvo.email, tipoChave: alvo.tipoMembro?.chave ?? alvo.papelGlobal, tipoNome: alvo.tipoMembro?.nome ?? null },
   });
   return { id: alvo.id };
 }
@@ -372,15 +423,16 @@ export async function excluirUsuario(ctx: Contexto, id: string) {
 // Exclusão da própria conta: pede a senha atual, bloqueia se a pessoa estiver em
 // escalas/regras e impede que o último administrador ativo saia sozinho.
 export async function excluirMinhaConta(ctx: Contexto, senha: string) {
-  const alvo = await prisma.usuario.findUnique({ where: { id: ctx.id } });
+  const alvo = await prisma.usuario.findUnique({
+    where: { id: ctx.id },
+    include: { tipoMembro: { select: tipoSelect } },
+  });
   if (!alvo) throw new HttpError(404, "Usuário não encontrado.");
   if (!alvo.senhaHash || !(await verificarSenha(alvo.senhaHash, senha)))
     throw new HttpError(401, "Senha incorreta.");
-  if (alvo.papelGlobal === "ADMIN" && alvo.ativo) {
-    const adminsAtivos = await prisma.usuario.count({
-      where: { igrejaId: alvo.igrejaId, papelGlobal: "ADMIN", ativo: true },
-    });
-    if (adminsAtivos <= 1)
+  if (ehTipoAdmin(alvo.tipoMembro, alvo.papelGlobal) && alvo.ativo) {
+    const outrosAdmins = await contarAdminsAtivos(alvo.igrejaId, alvo.id);
+    if (outrosAdmins < 1)
       throw new HttpError(400, "Você é o único administrador ativo. Promova outro administrador antes de excluir sua conta.");
   }
   const [escalas, regras] = await Promise.all([
@@ -392,7 +444,7 @@ export async function excluirMinhaConta(ctx: Contexto, senha: string) {
   await prisma.usuario.delete({ where: { id: alvo.id } });
   await registrarAuditoria({
     usuarioId: null, entidade: "usuario", entidadeId: alvo.id, acao: "excluir_propria_conta",
-    detalhes: { email: alvo.email, papelGlobal: alvo.papelGlobal },
+    detalhes: { email: alvo.email, tipoChave: alvo.tipoMembro?.chave ?? alvo.papelGlobal, tipoNome: alvo.tipoMembro?.nome ?? null },
   });
   return { id: alvo.id };
 }
@@ -402,9 +454,12 @@ export async function excluirMinhaConta(ctx: Contexto, senha: string) {
 // A senha em claro é devolvida uma única vez, para o admin entregar à pessoa.
 export async function gerarSenhaTemporariaParaMembro(ctx: Contexto, id: string) {
   exigir(podeGerirMembros(ctx));
-  const alvo = await prisma.usuario.findFirst({ where: { id, igrejaId: ctx.igrejaId } });
+  const alvo = await prisma.usuario.findFirst({
+    where: { id, igrejaId: ctx.igrejaId },
+    include: { tipoMembro: { select: tipoSelect } },
+  });
   if (!alvo) throw new HttpError(404, "Membro não encontrado.");
-  if (!ehAdmin(ctx) && alvo.papelGlobal === "ADMIN")
+  if (!ehAdmin(ctx) && ehTipoAdmin(alvo.tipoMembro, alvo.papelGlobal))
     throw new HttpError(403, "Só o administrador pode gerar senha de conta de administrador.");
   if (!alvo.ativo) throw new HttpError(400, "Ative o membro antes de gerar a senha temporária (senão ele não consegue entrar).");
   const senha = gerarSenhaTemporaria();

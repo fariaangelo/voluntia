@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import { registrarAuditoria } from "@/server/audit";
-import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, podeAcesso, ehLiderLouvor, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
+import { exigir, podeAdministrar, podeGerirMusica, podeCadastrarMusica, podeAcesso, ehLiderLouvorEfetivo, gruposLiderados, type Contexto } from "@/server/auth/permissoes";
 import { preencherLinksAusentes, type LinksPreenchidos } from "@/server/services/buscar-links.service";
 import { bpmValido, normalizarChaveMusica } from "@/lib/importar-musica";
 import { normalizarNome } from "@/lib/normalizar-nome";
@@ -36,7 +36,7 @@ export const musicaSchema = z.object({
 //   grupos que lidera (para montar repertório). Sem nenhum → lista vazia.
 function filtroVisibilidade(ctx: Contexto): Record<string, unknown> {
   if (podeAcesso(ctx, "louvores")) return {};
-  if (ehLiderLouvor(ctx))
+  if (ehLiderLouvorEfetivo(ctx))
     return { grupos: { some: { grupoId: { in: gruposLiderados(ctx) } } } }; // in [] → nada
   return {
     OR: [
@@ -53,7 +53,7 @@ type LouvorVisivel = { usuarioId: string | null; publicado: boolean; grupos: { g
 function podeVerMusica(ctx: Contexto, m: LouvorVisivel): boolean {
   if (podeAcesso(ctx, "louvores")) return true;
   const lideraAlgum = m.grupos.some((g) => ctx.grupos[g.grupoId] === "LIDER");
-  if (ehLiderLouvor(ctx)) return lideraAlgum;
+  if (ehLiderLouvorEfetivo(ctx)) return lideraAlgum;
   return m.usuarioId === ctx.id || m.publicado || lideraAlgum;
 }
 

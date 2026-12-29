@@ -132,14 +132,14 @@ export default function EscolaBiblica() {
 
   if (semPermissao)
     return (
-      <main className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+      <main className="mx-auto w-full max-w-6xl p-4 sm:p-6">
         <p className={avisoErro}>Só administrador ou pastor acessa a Escola Bíblica.</p>
         <a className={`${botaoSecundario} mt-4 inline-block`} href={comBase("/")}>Voltar para a início</a>
       </main>
     );
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-indigo-900">Escola Bíblica</h1>
       <p className="text-sm text-gray-600">
         Cadastro de alunos, presença e notas por aula. Vincule a conta dos pais para acompanhar pela família.
@@ -199,9 +199,9 @@ export default function EscolaBiblica() {
       <section className={`${cartao} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={tituloSecao}>Alunos ({alunos.length})</h2>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <label className={rotulo} htmlFor="eb-filtro">Série</label>
-            <select id="eb-filtro" className={`${campo} w-auto`} value={serie} onChange={(e) => setSerie(e.target.value)}>
+            <select id="eb-filtro" className={`${campo} w-full sm:w-auto`} value={serie} onChange={(e) => setSerie(e.target.value)}>
               <option value="">Todas</option>
               {series.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -240,8 +240,8 @@ export default function EscolaBiblica() {
 
       {lancando && (
         <section className={`${cartao} space-y-3`}>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className={tituloSecao}>Lançamento — {lancando.nome}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className={`${tituloSecao} min-w-0 break-words`}>Lançamento — {lancando.nome}</h2>
             <button className={botaoSecundario} onClick={() => setLancando(null)}>Fechar</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -269,6 +269,7 @@ export default function EscolaBiblica() {
             <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-500">Histórico</h3>
             {hist.length === 0 && <p className="text-sm text-gray-500">Nenhuma aula lançada.</p>}
             {hist.length > 0 && (
+              <div className="max-w-full overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="text-gray-500">
@@ -287,6 +288,7 @@ export default function EscolaBiblica() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </section>

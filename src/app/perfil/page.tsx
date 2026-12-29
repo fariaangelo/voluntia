@@ -10,7 +10,8 @@ type Usuario = {
   id: string; nome: string; email: string; apelido: string | null; telefone: string | null;
   dataNascimento?: string | null; endereco?: string | null;
   numero?: string | null; bairro?: string | null; cidade?: string | null;
-  papelGlobal: string; deveTrocarSenha?: boolean; totpAtivo?: boolean; emailVerificado?: boolean;
+  papelGlobal: string; tipoNome?: string | null; acessoTotal?: boolean; acessos?: string[];
+  deveTrocarSenha?: boolean; totpAtivo?: boolean; emailVerificado?: boolean;
 };
 type Form = { nome: string; email: string; apelido: string; telefone: string; dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string };
 
@@ -175,7 +176,7 @@ export default function Perfil() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">Meu perfil</h1>
       {usuario?.deveTrocarSenha && (
         <p className={avisoAten}>Você entrou com uma senha temporária: troque a senha abaixo antes de salvar os dados.</p>
@@ -186,8 +187,8 @@ export default function Perfil() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className={tituloSecao}>Dados pessoais</h2>
           {usuario && (
-            <span className={`${selo} ${usuario.papelGlobal === "PASTOR" ? "bg-violet-100 text-violet-800" : ehGestorPapel(usuario.papelGlobal) ? "bg-indigo-100 text-indigo-800" : "bg-gray-200 text-gray-700"}`}>
-              {rotuloPapel(usuario.papelGlobal)}
+            <span className={`${selo} ${usuario.papelGlobal === "PASTOR" ? "bg-violet-100 text-violet-800" : ehGestorPapel(usuario.papelGlobal, usuario.acessoTotal) ? "bg-indigo-100 text-indigo-800" : "bg-gray-200 text-gray-700"}`}>
+              {rotuloPapel(usuario.papelGlobal, usuario.tipoNome)}
             </span>
           )}
           {usuario && usuario.emailVerificado === false && (
@@ -276,7 +277,8 @@ export default function Perfil() {
         <button className={botao} onClick={() => void trocarSenha()}>Alterar senha</button>
       </section>
 
-      {usuario && (ehGestorPapel(usuario.papelGlobal) || usuario.papelGlobal === "PASTOR") && (
+      {usuario && (ehGestorPapel(usuario.papelGlobal, usuario.acessoTotal) || usuario.papelGlobal === "PASTOR"
+        || (usuario.acessos ?? []).some((r) => r === "config" || r === "membros")) && (
         <section className={`${cartao} space-y-3`}>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className={tituloSecao}>Verificação em duas etapas</h2>
@@ -312,7 +314,7 @@ export default function Perfil() {
           {codigosRecuperacao && (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
               <p className="font-semibold text-amber-900">Códigos de recuperação (guarde em local seguro — só aparecem agora):</p>
-              <p className="font-mono text-sm">{codigosRecuperacao.join("  ·  ")}</p>
+              <p className="break-words font-mono text-sm">{codigosRecuperacao.join("  ·  ")}</p>
               <button className={botaoSecundario}
                 onClick={() => { void navigator.clipboard?.writeText(codigosRecuperacao.join("\n")); setOk(true); setMsg("Códigos copiados."); }}>
                 Copiar códigos

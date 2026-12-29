@@ -10,15 +10,18 @@ const msgSchema = z.object({
   mencoes: z.array(z.string().min(1)).max(30).optional(),
 });
 
-const autorSelect = { id: true, nome: true, papelGlobal: true, foto: true } as const;
+const autorSelect = { id: true, nome: true, papelGlobal: true, foto: true, tipoMembro: { select: { chave: true, nome: true } } } as const;
+const exporAutor = <T extends { papelGlobal: string; tipoMembro?: { chave: string; nome: string } | null }>(u: T) => ({
+  ...u, papelGlobal: u.tipoMembro?.chave ?? u.papelGlobal, tipoNome: u.tipoMembro?.nome ?? null,
+});
 
 async function autoresPorIds(ids: string[]) {
-  if (!ids.length) return new Map<string, { id: string; nome: string; papelGlobal: string; foto: string | null }>();
+  if (!ids.length) return new Map<string, ReturnType<typeof exporAutor>>();
   const autores = await prisma.usuario.findMany({
     where: { id: { in: ids } },
     select: autorSelect,
   });
-  return new Map(autores.map((a) => [a.id, a]));
+  return new Map(autores.map((a) => [a.id, exporAutor(a)]));
 }
 
 type MensagemBanco = {
@@ -35,7 +38,7 @@ async function serializarMensagens(msgs: MensagemBanco[]) {
     autorId: m.autorId,
     destinatarioId: m.destinatarioId,
     mencoes: m.mencoes,
-    autor: autores.get(m.autorId) ?? { id: m.autorId, nome: "Membro", papelGlobal: "MEMBRO", foto: null },
+    autor: autores.get(m.autorId) ?? { id: m.autorId, nome: "Membro", papelGlobal: "MEMBRO", foto: null, tipoMembro: null, tipoNome: null },
   }));
 }
 
@@ -43,11 +46,11 @@ export const GET = rota(async (req: Request) => {
   const ctx = await exigirUsuario();
   const com = new URL(req.url).searchParams.get("com");
 
-  const usuarios = await prisma.usuario.findMany({
+  const usuarios = (await prisma.usuario.findMany({
     where: { igrejaId: ctx.igrejaId, ativo: true, preCadastro: false, id: { not: ctx.id } },
     orderBy: { nome: "asc" },
     select: autorSelect,
-  });
+  })).map(exporAutor);
 
   if (com) {
     if (com === ctx.id) throw new HttpError(400, "Escolha outra pessoa para conversar.");
@@ -71,7 +74,7 @@ export const GET = rota(async (req: Request) => {
     return Response.json({
       mensagens: await serializarMensagens(msgs.reverse()),
       euId: ctx.id,
-      contato: { id: contato.id, nome: contato.nome, papelGlobal: contato.papelGlobal, foto: contato.foto },
+      contato: (() => { const c = exporAutor(contato); return { id: c.id, nome: c.nome, papelGlobal: c.papelGlobal, tipoNome: c.tipoNome, foto: c.foto }; })(),
       usuarios,
       conversaPrivada: true,
     });

@@ -77,10 +77,10 @@ export default function Musicas() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold">Louvores</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {dados?.podeMaisUsadas && (
             <a href={comBase("/mais-usadas")} className={`${botaoSecundario} inline-block`}>Mais utilizadas</a>
           )}
@@ -97,7 +97,7 @@ export default function Musicas() {
             Duplicadas = mesmo título+artista já cadastrado.
           </p>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-52 flex-1">
+            <div className="min-w-0 flex-1 basis-64">
               <label className={rotulo} htmlFor="importar-arquivos">Arquivos (.json / .txt)</label>
               <input
                 id="importar-arquivos" key={chaveInput} type="file" multiple
@@ -106,7 +106,7 @@ export default function Musicas() {
                 onChange={(e) => setArquivos(Array.from(e.target.files ?? []))}
               />
             </div>
-            <div>
+            <div className="min-w-0 flex-1 basis-64">
               <label className={rotulo} htmlFor="importar-modo">Duplicadas</label>
               <select id="importar-modo" className={campo} value={modo}
                 onChange={(e) => setModo(e.target.value as "pular" | "atualizar")}>
@@ -157,7 +157,7 @@ export default function Musicas() {
           <li key={m.id}>
             <a href={comBase(`/musicas/${m.id}`)}
               className={`${cartao} flex items-center justify-between gap-3 transition hover:border-indigo-300 hover:shadow-md`}>
-              <span>
+              <span className="min-w-0 break-words">
                 <strong className="block">{m.titulo}</strong>
                 {m.artista && <span className="block text-sm text-gray-600">{m.artista}</span>}
                 {m.grupos && m.grupos.length > 0 && (

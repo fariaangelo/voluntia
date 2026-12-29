@@ -2,7 +2,7 @@ import { z } from "zod";
 import { rota, lerJson, HttpError } from "@/server/http";
 import { prisma } from "@/lib/prisma";
 import { exigirUsuario } from "@/server/auth/session";
-import { ehPastor, ehLiderLouvor } from "@/server/auth/permissoes";
+import { ehPastor, ehLiderLouvorEfetivo, podeAcesso } from "@/server/auth/permissoes";
 
 const criarSchema = z.object({
   escalaId: z.string().min(1),
@@ -17,7 +17,7 @@ const responderSchema = z.object({
 
 export const GET = rota(async () => {
   const ctx = await exigirUsuario();
-  const gestor = ehPastor(ctx) || ehLiderLouvor(ctx);
+  const gestor = ehPastor(ctx) || ehLiderLouvorEfetivo(ctx) || podeAcesso(ctx, "escalas");
   const trocas = await prisma.trocaEscala.findMany({
     where: {
       igrejaId: ctx.igrejaId,
@@ -36,7 +36,7 @@ export const POST = rota(async (req: Request) => {
     where: { id: d.escalaId, evento: { igrejaId: ctx.igrejaId } },
   });
   if (!escala) throw new HttpError(404, "Escala não encontrada.");
-  if (escala.usuarioId !== ctx.id && !ehPastor(ctx) && !ehLiderLouvor(ctx)) {
+  if (escala.usuarioId !== ctx.id && !ehPastor(ctx) && !ehLiderLouvorEfetivo(ctx) && !podeAcesso(ctx, "escalas")) {
     throw new HttpError(403, "Você só pode solicitar troca da sua própria escala.");
   }
   if (d.substitutoId === escala.usuarioId) {
@@ -65,7 +65,7 @@ export const PATCH = rota(async (req: Request) => {
     throw new HttpError(400, "Esta solicitação já foi respondida.");
   }
 
-  const gestor = ehPastor(ctx) || ehLiderLouvor(ctx);
+  const gestor = ehPastor(ctx) || ehLiderLouvorEfetivo(ctx) || podeAcesso(ctx, "escalas");
   if (d.acao === "CANCELAR") {
     if (troca.solicitanteId !== ctx.id && !gestor) {
       throw new HttpError(403, "Sem permissão para cancelar.");

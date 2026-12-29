@@ -1,6 +1,8 @@
 import { HttpError } from "@/server/http";
 
-export type PapelGlobal = "ADMIN" | "PASTOR" | "LIDER_LOUVOR" | "MEMBRO";
+// Chave do TipoMembro: os 4 tipos embutidos (ADMIN/PASTOR/LIDER_LOUVOR/MEMBRO)
+// ou a chave própria de um tipo criado pela igreja (custom_...).
+export type PapelGlobal = string;
 export type PapelGrupo = "LIDER" | "MEMBRO";
 export type PapelArea = "COORDENADOR" | "MEMBRO";
 
@@ -12,7 +14,10 @@ export interface Contexto {
   email: string;
   apelido?: string | null;
   telefone?: string | null;
-  papelGlobal: PapelGlobal;
+  papelGlobal: PapelGlobal; // chave do tipo de membro (compatibilidade e matriz)
+  tipoMembroId: string;
+  tipoNome: string;
+  acessoTotal: boolean; // true só no tipo Administrador protegido
   dataNascimento?: string | null; // ISO (DATE) — aniversariantes/perfil
   endereco?: string | null;
   numero?: string | null;
@@ -49,8 +54,6 @@ export const RECURSOS = [
 ] as const;
 export type Recurso = (typeof RECURSOS)[number];
 
-export const PAPEIS_MATRIZ: PapelGlobal[] = ["ADMIN", "PASTOR", "LIDER_LOUVOR", "MEMBRO"];
-
 // recurso -> papel -> liberado (só as linhas existentes da igreja)
 export type Permissoes = Map<Recurso, Map<PapelGlobal, boolean>>;
 
@@ -85,7 +88,7 @@ function liberadoPorPadrao(c: Contexto, r: Recurso): boolean {
 
 // O ADMIN nunca se bloqueia: a linha dele é ignorada e sempre dá acesso.
 export function podeAcesso(c: Contexto, r: Recurso): boolean {
-  if (c.papelGlobal === "ADMIN") return true;
+  if (ehAdmin(c)) return true;
   const linha = c.permissoes?.get(r);
   if (!linha) return liberadoPorPadrao(c, r);
   return linha.get(c.papelGlobal) ?? liberadoPorPadrao(c, r);
@@ -95,17 +98,19 @@ export function podeAcesso(c: Contexto, r: Recurso): boolean {
 // Diferente de podeAcesso, o padrão do código não conta como bloqueio: serve para
 // a interface saber se o acesso caiu por escolha do admin ou é só a regra padrão.
 export function bloqueadoPelaMatriz(c: Contexto, r: Recurso): boolean {
-  if (c.papelGlobal === "ADMIN") return false;
+  if (ehAdmin(c)) return false;
   return c.permissoes?.get(r)?.get(c.papelGlobal) === false;
 }
 
 // Valor de uma célula da matriz quando a igreja não tem linha gravada para ela.
 // Usado pela tela de configuração para mostrar o estado atual e pelo serviço de
-// permissões para gravar só o que difere do padrão.
+// permissões para gravar só o que difere do padrão. Tipos novos (chave custom)
+// começam tudo bloqueado.
 export function valorPadrao(r: Recurso, p: PapelGlobal): boolean {
   if (p === "ADMIN") return true;
   const ctxVazio = {
     id: "", igrejaId: "", nome: "", email: "", papelGlobal: p,
+    tipoMembroId: "", tipoNome: p, acessoTotal: p === "ADMIN",
     grupos: {}, areas: {},
   } as Contexto;
   return liberadoPorPadrao(ctxVazio, r);
@@ -114,12 +119,19 @@ export function valorPadrao(r: Recurso, p: PapelGlobal): boolean {
 // Gestor global: SOMENTE o ADMIN faz todas as alterações (contas, configurações, igreja).
 // PASTOR é um papel de acompanhamento: vê tudo, edita louvores e mexe nas escalas,
 // mas NÃO mexe em configurações/contas. LIDER_LOUVOR cuida só do louvor.
-export const ehAdmin = (c: Contexto) => c.papelGlobal === "ADMIN";
+export const ehAdmin = (c: Contexto) => c.acessoTotal === true || c.papelGlobal === "ADMIN";
 export const ehGestor = ehAdmin;
 export const ehPastor = (c: Contexto) => c.papelGlobal === "PASTOR";
 export const ehGestorOuPastor = (c: Contexto) => ehAdmin(c) || ehPastor(c);
 // Intermediário de louvor: edita louvores e mexe nas escalas de louvor (não é gestor).
 export const ehLiderLouvor = (c: Contexto) => c.papelGlobal === "LIDER_LOUVOR";
+// Tipos novos criados com o comportamento de líder de louvor (permissão "louvores"
+// liberada na matriz) herdam os mesmos privilégios de escopo de louvor.
+export const ehLiderLouvorEfetivo = (c: Contexto) =>
+  ehLiderLouvor(c) || (!ehAdmin(c) && !ehPastor(c) && podeAcesso(c, "louvores"));
+// MFA: administradores, pastores e tipos com permissão de membros/configurações.
+export const podeUsarMfa = (c: Contexto) =>
+  ehGestorOuPastor(c) || podeAcesso(c, "config") || podeAcesso(c, "membros");
 export const ehLiderDe = (c: Contexto, grupoId: string) => c.grupos[grupoId] === "LIDER";
 export const ehLiderDeAlgum = (c: Contexto) => Object.values(c.grupos).includes("LIDER");
 export const gruposLiderados = (c: Contexto) =>
@@ -148,11 +160,12 @@ export const podeCadastrarMusica = (_c: Contexto) => true;
 // bloquear quem já montava — ninguém passa a montar repertório de grupo alheio.
 export const podeMontarRepertorio = (c: Contexto, grupoIds: string[]) =>
   podeAcesso(c, "repertorio") &&
-  (ehAdmin(c) || ehPastor(c) || grupoIds.some((g) => ehLiderDe(c, g)) || (ehLiderLouvor(c) && grupoIds.length > 0));
+  (ehAdmin(c) || ehPastor(c) || grupoIds.some((g) => ehLiderDe(c, g)) || (ehLiderLouvorEfetivo(c) && grupoIds.length > 0));
 export const podeEscalarLouvor = podeMontarRepertorio;
 
 // Coordenador de área: escala as pessoas da sua área e ativa vagas opcionais (ex.: projeção na sexta).
-export const podeEscalarArea = (c: Contexto, areaId: string) => ehAdmin(c) || ehPastor(c) || ehCoordenadorDe(c, areaId);
+export const podeEscalarArea = (c: Contexto, areaId: string) =>
+  podeAcesso(c, "escalas") || ehCoordenadorDe(c, areaId);
 export const podeAtivarVagaOpcional = podeEscalarArea;
 
 // Confirmar/recusar escala: somente o próprio escalado (nem o admin).

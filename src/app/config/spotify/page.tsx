@@ -68,7 +68,7 @@ export default function SpotifyConfigPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">Spotify (busca automática de links)</h1>
       <p className="text-gray-600">
         Credenciais de um aplicativo gratuito do Spotify usadas para o botão
@@ -84,7 +84,7 @@ export default function SpotifyConfigPage() {
 
       <section className={`${cartao} space-y-3`}>
         <h2 className={tituloSecao}>Como obter as credenciais (grátis)</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-700">
+        <ol className="list-decimal space-y-1 break-words pl-5 text-sm text-gray-700">
           <li>Acesse <a className="font-semibold text-indigo-700 underline" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> e entre com sua conta Spotify.</li>
           <li>Clique em <strong>Create app</strong>: nome livre (ex.: Voluntia), descrição, Website e Redirect URI (ex.: <code>https://amaodedeus.com.br/escala</code>).</li>
           <li>Salve e abra <strong>Settings</strong> do app: copie o <strong>Client ID</strong> e clique em <strong>View client secret</strong> para copiar o <strong>Client Secret</strong>.</li>

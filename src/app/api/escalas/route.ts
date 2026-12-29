@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { rota, lerJson } from "@/server/http";
 import { exigirUsuario } from "@/server/auth/session";
-import { podeAdministrar, ehPastor, ehLiderLouvor, ehLiderDeAlgum } from "@/server/auth/permissoes";
+import { podeAdministrar, ehPastor, ehLiderLouvorEfetivo, ehLiderDeAlgum } from "@/server/auth/permissoes";
 import {
   ajustarVaga, adicionarMusicaAoCulto, adicionarVagaAoCulto, atribuir, criarEventoAvulso, definirGruposDoCulto, editarEvento, excluirEventoProgramacao,
   gerarProximas4Semanas, listarProximas,
@@ -107,7 +107,7 @@ export const GET = rota(async (req: Request) => {
   return Response.json({
     eventos, periodo: listagem.periodo, usuarios, musicas, grupos: gruposTodos, modelos, funcoes, euId: ctx.id, gestor,
     podeGerar: gestor,
-    podeEscalar: gestor || ehPastor(ctx) || ehLiderLouvor(ctx) || ehLiderDeAlgum(ctx) || Object.values(ctx.areas).includes("COORDENADOR"),
+    podeEscalar: gestor || ehPastor(ctx) || ehLiderLouvorEfetivo(ctx) || ehLiderDeAlgum(ctx) || Object.values(ctx.areas).includes("COORDENADOR"),
   });
 });
 

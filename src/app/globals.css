@@ -3,7 +3,7 @@
 :root {
   --cor: #0B2545; --cor2: #0F766E;
   --fundo: #f6f3ee; --texto: #292524; --superficie: #ffffff; --titulo: #0B2545;
-  --sombra: 0 2px 12px rgb(11 37 69 / .10);
+  --sombra: 0 4px 18px rgb(11 37 69 / .20);
   color-scheme: light;
 }
 .dark {
@@ -28,6 +28,7 @@ main {
   margin-block: 1rem; width: calc(100% - 1.5rem);
 }
 h1, h2 { color: var(--titulo); }
+h1.hero-titulo { color: #fff; }
 ::selection { background: #fde68a; }
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
   outline: 3px solid #0F766E; outline-offset: 1px;
@@ -59,33 +60,65 @@ button, a.block { cursor: pointer; }
 .dark main .border-gray-100 { border-color: #2c3448; }
 .dark main .border-gray-200 { border-color: #3a435c; }
 .dark main .border-gray-300 { border-color: #4b556e; }
+.dark main .border-gray-400 { border-color: #64708a; }
+.dark main .border-\[\#0B2545\] { border-color: #4b556e; }
 .dark main .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: #2c3448; }
 .dark main .text-gray-900, .dark main .text-gray-800 { color: #f3f4f6; }
 .dark main .text-gray-700 { color: #d7dce6; }
 .dark main .text-gray-600, .dark main .text-gray-500 { color: #a7b0c2; }
-.dark main .text-indigo-800, .dark main .text-indigo-700 { color: #a5b4fc; }
+.dark main .text-gray-400 { color: #b6bfd0; }
+.dark main .text-\[\#0B2545\] { color: #f3f4f6; }
 .dark main .text-indigo-900 { color: #c7d2fe; }
+.dark main .text-indigo-800, .dark main .text-indigo-700, .dark main .text-indigo-600, .dark main .text-indigo-500 { color: #a5b4fc; }
 .dark main .bg-indigo-50, .dark main .bg-indigo-50\/60 { background-color: #232a45; }
-.dark main .hover\:bg-indigo-50:hover { background-color: #2b3560; }
+.dark main .border-indigo-100 { border-color: #312e81; }
 .dark main .border-indigo-200, .dark main .border-indigo-300 { border-color: #4338ca; }
 .dark main .bg-indigo-100 { background-color: #2e2a5e; }
 .dark main .text-emerald-800, .dark main .text-emerald-700 { color: #6ee7b7; }
 .dark main .text-emerald-600 { color: #34d399; }
+.dark main .bg-emerald-50 { background-color: #102f29; }
+.dark main .border-emerald-200 { border-color: #065f46; }
 .dark main .bg-emerald-100 { background-color: #064e3b; }
 .dark main .text-red-800, .dark main .text-red-700, .dark main .text-red-600 { color: #fca5a5; }
+.dark main .bg-red-50 { background-color: #3a1c24; }
+.dark main .border-red-200 { border-color: #7f1d1d; }
 .dark main .bg-red-100 { background-color: #5b1d24; }
 .dark main .text-amber-800, .dark main .text-amber-700 { color: #fcd34d; }
+.dark main .text-amber-900 { color: #f8fafc; }
 .dark main .bg-amber-100 { background-color: #5b3a0a; }
-.dark main .text-sky-800, .dark main .text-sky-700 { color: #7dd3fc; }
-.dark main .bg-sky-100 { background-color: #0c3a5b; }
-.dark main .text-violet-800, .dark main .text-violet-700 { color: #c4b5fd; }
-.dark main .bg-violet-100 { background-color: #3b1d5e; }
 /* Cartão de aviso de escala no escuro: superfície elevada, título quase branco,
    detalhes em cinza claro legível e contorno âmbar sutil. */
 .dark main .bg-amber-50 { background-color: #1e2433; border-color: rgb(245 158 11 / .45); }
+.dark main .border-amber-200, .dark main .border-amber-300 { border-color: rgb(245 158 11 / .45); }
 .dark main .border-l-amber-500 { border-left-color: #f59e0b; }
-.dark main .text-amber-900 { color: #f8fafc; }
-.dark main .text-amber-800 { color: #cbd5e1; }
+.dark main .text-sky-800, .dark main .text-sky-700 { color: #7dd3fc; }
+.dark main .bg-sky-100 { background-color: #0c3a5b; }
+.dark main .text-cyan-800 { color: #67e8f9; }
+.dark main .bg-cyan-100 { background-color: #164e63; }
+.dark main .text-violet-800, .dark main .text-violet-700 { color: #c4b5fd; }
+.dark main .bg-violet-100 { background-color: #3b1d5e; }
+.dark main .text-teal-700 { color: #5eead4; }
+/* Hover: sem estas regras o utilitário claro do Tailwind vence o tema escuro
+   e o texto claro fica sobre fundo claro (ilegível). */
+.dark main .hover\:bg-gray-50:hover { background-color: #2d3549; }
+.dark main .hover\:bg-gray-200:hover { background-color: #3b4459; }
+.dark main .hover\:bg-indigo-50:hover { background-color: #2b3560; }
+.dark main .hover\:bg-red-50:hover { background-color: #4a2029; }
+.dark main .hover\:border-indigo-300:hover, .dark main .hover\:border-indigo-400:hover { border-color: #818cf8; }
+.dark main .hover\:text-gray-800:hover { color: #f3f4f6; }
+.dark main .hover\:text-indigo-900:hover { color: #e0e7ff; }
+.dark main .ring-gray-200 { --tw-ring-color: #3a435c; }
+.dark main .ring-gray-300 { --tw-ring-color: #4b556e; }
+.dark main .ring-red-200 { --tw-ring-color: #7f1d1d; }
+
+/* Hover no tema claro: bg-gray-50 sobre fundo branco quase não aparece.
+   Reforça cinza/índigo/vermelho para o item sob o mouse ficar evidente. */
+html:not(.dark) .hover\:bg-gray-50:hover { background-color: #eef2f7; }
+html:not(.dark) .hover\:bg-gray-200:hover { background-color: #e2e8f0; }
+html:not(.dark) .hover\:bg-indigo-50:hover { background-color: #e8ecff; }
+html:not(.dark) .hover\:bg-red-50:hover { background-color: #ffe9e9; }
+html:not(.dark) .hover\:border-indigo-300:hover,
+html:not(.dark) .hover\:border-indigo-400:hover { border-color: #818cf8; }
 
 /* Menu lateral e navegação inferior: ficam fora do <main>, então recebem
    cores próprias (claro/escuro) em vez de depender da camada do tema. */
@@ -109,3 +142,28 @@ button, a.block { cursor: pointer; }
 .dark .nav-inferior a { color: #94a3b8; }
 .dark .nav-inferior a:hover { color: #cbd5e1; }
 .dark .nav-inferior a[aria-current="page"] { color: #a5b4fc; }
+.dark .menu-lateral .text-indigo-600 { color: #a5b4fc; }
+.dark footer { color: #94a3b8; }
+.dark footer strong { color: #cbd5e1; }
+.dark footer a:hover { color: #a5b4fc; }
+
+/* Impressão (ficha de membro, carteirinha) sempre em papel claro, mesmo se o
+   tema escuro estiver ativo na tela. */
+@media print {
+  .dark main { background: #fff; color: #111827; box-shadow: none; }
+  .dark main .bg-white { background-color: #fff; }
+  .dark main .bg-gray-50 { background-color: #f9fafb; }
+  .dark main .bg-gray-100 { background-color: #f3f4f6; }
+  .dark main .bg-indigo-100 { background-color: #e0e7ff; }
+  .dark main .bg-emerald-100 { background-color: #d1fae5; }
+  .dark main .text-gray-900, .dark main .text-gray-800,
+  .dark main .text-\[\#0B2545\] { color: #111827; }
+  .dark main .text-gray-700, .dark main .text-gray-600,
+  .dark main .text-gray-500, .dark main .text-gray-400 { color: #4b5563; }
+  .dark main .text-indigo-900, .dark main .text-indigo-800,
+  .dark main .text-indigo-700, .dark main .text-indigo-600 { color: #312e81; }
+  .dark main .text-emerald-800 { color: #065f46; }
+  .dark main .text-teal-700 { color: #0f766e; }
+  .dark main .border-gray-200, .dark main .border-gray-400 { border-color: #d1d5db; }
+  .dark main .border-\[\#0B2545\] { border-color: #0b2545; }
+}

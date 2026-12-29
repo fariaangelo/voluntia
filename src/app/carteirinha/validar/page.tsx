@@ -9,6 +9,7 @@ type Resultado = {
   valido: boolean;
   nome?: string;
   papel?: string;
+  tipoNome?: string | null;
   igreja?: string;
   ativo?: boolean;
   erro?: string;
@@ -48,7 +49,7 @@ function ValidarConteudo() {
       <span className={`${selo} bg-emerald-100 font-semibold text-emerald-800`}>✓ Carteirinha válida</span>
       <p className="text-2xl font-bold text-indigo-900">{res.nome}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        {res.papel && <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(res.papel)}</span>}
+        {res.papel && <span className={`${selo} bg-indigo-100 font-semibold text-indigo-700`}>{rotuloPapel(res.papel, res.tipoNome)}</span>}
         <span className={`${selo} ${res.ativo ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
           {res.ativo ? "Ativo" : "Inativo"}
         </span>

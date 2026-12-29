@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fetchApi, postJson } from "@/lib/api-client";
-import { campo, rotulo, botao, botaoSecundario, cartao, tituloSecao, selo, iconeBtn, comBase } from "@/lib/ui";
+import { campo, rotulo, botao, botaoSecundario, botaoPerigo, cartao, tituloSecao, selo, iconeBtn, comBase } from "@/lib/ui";
 import { IconeLapiz, IconeX } from "@/lib/icones";
 import { MODALIDADES_CULTO, rotuloModalidadeCulto, classeModalidadeCulto, type ModalidadeCulto } from "@/lib/modalidade";
 import Logo from "./Logo";
@@ -16,11 +16,16 @@ type Area = { id: string; nome: string; funcoes: Funcao[] };
 type Grupo = { id: string; nome: string; areaId: string; area?: { nome: string }; membros?: { usuarioId: string; papel: string }[] };
 type Usuario = { id: string; nome: string; email: string; ativo: boolean; funcoes: { funcaoId: string }[] };
 type Celula = { recurso: string; papel: string; liberado: boolean };
+type TipoMembro = {
+  id: string; nome: string; chave: string; protegido: boolean; acessoTotal: boolean;
+  padrao: boolean; ordem: number; usuarios?: number;
+};
 type Dados = {
   igreja?: { nome: string; logo: string | null; endereco?: string | null } | null;
   areas: Area[]; cultos: Culto[]; grupos: Grupo[]; usuarios: Usuario[];
   perfil?: { gestor: boolean; liderLouvor?: boolean; liderGrupos: string[]; coordenadorAreas: string[]; euId: string };
-  permissoes?: Celula[] | null; // matriz recurso × papel — só o ADMIN recebe
+  permissoes?: Celula[] | null; // matriz recurso × tipo — só o ADMIN recebe
+  tiposMembro?: TipoMembro[] | null; // tipos configuráveis — só o ADMIN recebe
 };
 
 // Matriz de permissões: o que cada recurso controla e quem pode.
@@ -39,13 +44,6 @@ const RECURSOS_UI: { id: string; nome: string; nota: string }[] = [
   { id: "aniversariantes", nome: "Aniversariantes", nota: "Quadro de aniversariantes na página inicial." },
   { id: "mais-usadas", nome: "Mais usadas", nota: "Tela /mais-usadas." },
 ];
-const PAPEIS_UI = [
-  { id: "ADMIN", nome: "Admin" },
-  { id: "PASTOR", nome: "Pastor" },
-  { id: "LIDER_LOUVOR", nome: "Líder de louvor" },
-  { id: "MEMBRO", nome: "Membro" },
-];
-
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const NOVO: Culto = { nome: "", diaSemana: 0, hora: "19:30", modalidade: "PRESENCIAL", ativo: true, santaCeia: false, vagas: [], grupoIds: [] };
 const entradaNum = "w-20 rounded-lg border border-gray-300 bg-white px-2 py-2 text-center shadow-sm";
@@ -65,6 +63,8 @@ export default function Config() {
   const [enderecoIgreja, setEnderecoIgreja] = useState("");
   const [selecaoMembros, setSelecaoMembros] = useState<Record<string, string[]>>({});
   const [matriz, setMatriz] = useState<Celula[]>([]);
+  const [novoTipo, setNovoTipo] = useState({ nome: "", copiarDe: "" });
+  const [editandoTipo, setEditandoTipo] = useState<{ id: string; nome: string }>();
   const [avisoVersao, setAvisoVersao] = useState<{ atual: string; nova: string; url: string } | null>(null);
   const [versaoInstalada, setVersaoInstalada] = useState("");
 
@@ -123,6 +123,17 @@ export default function Config() {
   function alternarPermissao(recurso: string, papel: string, marcado: boolean) {
     setMatriz((m) => m.map((c) => (c.recurso === recurso && c.papel === papel ? { ...c, liberado: marcado } : c)));
   }
+  async function criarTipoMembro() {
+    if (novoTipo.nome.trim().length < 2) { setOk(false); setMsg("Informe o nome do tipo de membro (mínimo 2 letras)."); return; }
+    if (await enviar({ tipo: "tipo_membro", nome: novoTipo.nome.trim(), copiarDe: novoTipo.copiarDe || null }))
+      setNovoTipo({ nome: "", copiarDe: "" });
+  }
+  async function salvarTipoMembro() {
+    if (!editandoTipo) return;
+    if (editandoTipo.nome.trim().length < 2) { setOk(false); setMsg("Informe o nome do tipo de membro (mínimo 2 letras)."); return; }
+    if (await enviar({ tipo: "tipo_membro", id: editandoTipo.id, nome: editandoTipo.nome.trim() }))
+      setEditandoTipo(undefined);
+  }
   const valorMatriz = (recurso: string, papel: string) =>
     matriz.find((c) => c.recurso === recurso && c.papel === papel)?.liberado ?? false;
 
@@ -131,11 +142,11 @@ export default function Config() {
   }
 
   const linhaNovo = (chave: string, placeholder: string, textoBotao: string, onOk: () => void | Promise<void>) => (
-    <div className="flex gap-2">
+    <div className="flex flex-col gap-2 sm:flex-row">
       <input className={campo} placeholder={placeholder} value={novo[chave] ?? ""}
         onChange={(e) => setNovo({ ...novo, [chave]: e.target.value })}
         onKeyDown={(e) => { if (e.key === "Enter") void onOk(); }} />
-      <button className={botao} onClick={() => void onOk()}>{textoBotao}</button>
+      <button className={`${botao} shrink-0`} onClick={() => void onOk()}>{textoBotao}</button>
     </div>
   );
 
@@ -177,7 +188,7 @@ export default function Config() {
   const podeMembrosDoGrupo = (_grupoId: string) => gestor;
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold text-indigo-900">Configurações</h1>
         {versaoInstalada && (
@@ -215,12 +226,12 @@ export default function Config() {
           pela tela de primeiro acesso (<a href={comBase("/setup")} className="font-semibold text-indigo-700 underline">/setup</a>).
         </p>
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-56 flex-1">
+          <div className="min-w-0 flex-1 sm:min-w-56">
             <label className={rotulo} htmlFor="igreja-nome">Nome da igreja</label>
             <input id="igreja-nome" className={campo} value={nomeIgreja} placeholder="Nome da igreja"
               onChange={(e) => setNomeIgreja(e.target.value)} />
           </div>
-          <div className="min-w-64 flex-1">
+          <div className="min-w-0 flex-1 sm:min-w-64">
             <label htmlFor="igreja-endereco" className={rotulo}>Endereço da igreja (exibido na carteirinha)</label>
             <input id="igreja-endereco" className={campo} value={enderecoIgreja || dados?.igreja?.endereco || ""} placeholder="Rua, número, bairro, cidade"
               onChange={(e) => setEnderecoIgreja(e.target.value)} />
@@ -235,21 +246,92 @@ export default function Config() {
       </section>
       )}
 
-      {/* ---------- Matriz de permissões (só o ADMIN recebe) ---------- */}
+      {/* ---------- Tipos de membro e matriz de permissões (só o ADMIN recebe) ---------- */}
+      {dados?.tiposMembro && (
+      <section className={`${cartao} space-y-3`}>
+        <h2 className={tituloSecao}>Tipos de membro</h2>
+        <p className="text-sm text-gray-600">
+          Renomeie os tipos padrão ou crie tipos novos (ex.: Obreiro, Diácono, Mídia). Cada tipo tem as
+          próprias permissões na matriz abaixo. O tipo Administrador é fixo e dá acesso total.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input className={campo} placeholder="Nome do novo tipo (ex.: Diácono)" aria-label="Nome do novo tipo de membro"
+            value={novoTipo.nome}
+            onChange={(e) => setNovoTipo({ ...novoTipo, nome: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") void criarTipoMembro(); }} />
+          <select className={`${campo} sm:max-w-64`} aria-label="Copiar permissões de"
+            value={novoTipo.copiarDe}
+            onChange={(e) => setNovoTipo({ ...novoTipo, copiarDe: e.target.value })}>
+            <option value="">Começar sem permissões extras</option>
+            {dados.tiposMembro.map((t) => (
+              <option key={t.id} value={t.chave}>Copiar permissões de {t.nome}</option>
+            ))}
+          </select>
+          <button className={`${botao} shrink-0`} onClick={() => void criarTipoMembro()}>Criar tipo</button>
+        </div>
+        <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+          {dados.tiposMembro.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+              {editandoTipo?.id === t.id ? (
+                <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                  <input className={`${campo} min-w-0 flex-1`} aria-label={`Novo nome para ${t.nome}`}
+                    value={editandoTipo.nome}
+                    onChange={(e) => setEditandoTipo({ ...editandoTipo, nome: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === "Enter") void salvarTipoMembro(); }} />
+                  <button className={botao} onClick={() => void salvarTipoMembro()}>Salvar</button>
+                  <button className={botaoSecundario} onClick={() => setEditandoTipo(undefined)}>Cancelar</button>
+                </div>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-800">
+                    <span className="break-words">{t.nome}</span>
+                    {t.padrao && <span className={`${selo} bg-sky-100 text-sky-800`}>padrão em convites</span>}
+                    {t.protegido && <span className={`${selo} bg-indigo-100 text-indigo-800`}>acesso total</span>}
+                    <span className={`${selo} bg-gray-100 text-gray-600`}>{t.usuarios ?? 0} membro(s)</span>
+                  </p>
+                </div>
+              )}
+              {editandoTipo?.id !== t.id && (
+                <div className="flex flex-wrap gap-1.5">
+                  {!t.protegido && (
+                    <button className={botaoSecundario} onClick={() => setEditandoTipo({ id: t.id, nome: t.nome })}>
+                      Renomear
+                    </button>
+                  )}
+                  {!t.padrao && !t.protegido && !t.acessoTotal && (
+                    <button className={botaoSecundario} onClick={() => void enviar({ tipo: "tipo_membro_padrao", id: t.id })}>
+                      Tornar padrão
+                    </button>
+                  )}
+                  {!t.protegido && !t.padrao && (
+                    <button className={botaoPerigo} onClick={() => void excluir({ tipo: "tipo_membro_excluir", id: t.id }, `o tipo "${t.nome}"`)}>
+                      Excluir
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      )}
+
       {dados?.permissoes && (
       <section className="space-y-3">
         <h2 className={tituloSecao}>Permissões</h2>
         <p className="text-sm text-gray-600">
-          Marque o que cada papel pode acessar. O administrador é fixo e nunca se bloqueia.
+          Marque o que cada tipo de membro pode acessar. O tipo Administrador é fixo e nunca se bloqueia.
           O que está igual ao padrão não é gravado: sem alterações, tudo continua funcionando como hoje.
         </p>
-        <div className="overflow-x-auto -mx-1 px-1">
+        <div className="-mx-1 max-w-full overflow-x-auto px-1">
           <table className="w-full min-w-[36rem] text-sm">
             <thead>
               <tr className="border-b border-gray-200">
                 <th className="py-2 pr-3 text-left font-semibold text-gray-700">Recurso</th>
-                {PAPEIS_UI.map((p) => (
-                  <th key={p.id} className="w-20 px-1 py-2 text-center text-xs font-semibold uppercase text-gray-500">{p.nome}</th>
+                {(dados.tiposMembro ?? []).map((p) => (
+                  <th key={p.chave} className="w-24 px-1 py-2 text-center text-xs font-semibold uppercase text-gray-500">
+                    <span className="block break-words normal-case">{p.nome}</span>
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -260,18 +342,21 @@ export default function Config() {
                     <span className="font-semibold text-gray-800">{r.nome}</span>
                     <span className="block text-xs leading-snug text-gray-500">{r.nota}</span>
                   </td>
-                  {PAPEIS_UI.map((p) => (
-                    <td key={p.id} className="px-1 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 cursor-pointer"
-                        aria-label={`${r.nome} — ${p.nome}`}
-                        disabled={p.id === "ADMIN"}
-                        checked={p.id === "ADMIN" ? true : valorMatriz(r.id, p.id)}
-                        onChange={(e) => alternarPermissao(r.id, p.id, e.target.checked)}
-                      />
-                    </td>
-                  ))}
+                  {(dados.tiposMembro ?? []).map((p) => {
+                    const travado = p.protegido || p.acessoTotal;
+                    return (
+                      <td key={p.chave} className="px-1 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 cursor-pointer"
+                          aria-label={`${r.nome} — ${p.nome}`}
+                          disabled={travado}
+                          checked={travado ? true : valorMatriz(r.id, p.chave)}
+                          onChange={(e) => alternarPermissao(r.id, p.chave, e.target.checked)}
+                        />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -397,7 +482,7 @@ export default function Config() {
               ))}
             </fieldset>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button className={botao} onClick={() => void salvarCulto()}>Salvar culto</button>
               <button className={botaoSecundario} onClick={() => setC(undefined)}>Cancelar</button>
             </div>
@@ -487,7 +572,7 @@ export default function Config() {
               </span>
             ) : (
               <>
-                <span><strong>{g.nome}</strong> <span className="text-sm text-gray-500">· {g.area?.nome ?? ""} · {g.membros?.length ?? 0} membro(s)</span></span>
+                <span className="min-w-0 break-words"><strong>{g.nome}</strong> <span className="text-sm text-gray-500">· {g.area?.nome ?? ""} · {g.membros?.length ?? 0} membro(s)</span></span>
                 {gestor && (
                   <span className="flex gap-1.5">
                     <button className={iconeBtn} title="Editar grupo" aria-label={`Editar ${g.nome}`} onClick={() => setEditGrupo({ id: g.id, nome: g.nome })}><IconeLapiz /></button>
@@ -504,7 +589,7 @@ export default function Config() {
                     const u = dados?.usuarios.find((x) => x.id === m.usuarioId);
                     return (
                       <li key={m.usuarioId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span className="font-medium">{u?.nome ?? m.usuarioId}</span>
+                        <span className="min-w-0 break-words font-medium">{u?.nome ?? m.usuarioId}</span>
                         <span className="flex items-center gap-2">
                           <select aria-label={`Papel de ${u?.nome ?? ""} no grupo`} disabled={!podeMembrosDoGrupo(g.id)} className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 shadow-sm disabled:opacity-60"
                             value={m.papel}
@@ -565,12 +650,12 @@ export default function Config() {
         {dados && dados.grupos.length === 0 && <p className={cartao}>Nenhum grupo cadastrado.</p>}
         {gestor && (
         <div className="flex flex-wrap gap-2">
-          <select className="min-w-44 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 shadow-sm" aria-label="Ministério do grupo"
+          <select className="min-w-0 flex-1 basis-44 rounded-lg border border-gray-300 bg-white px-3 py-2.5 shadow-sm sm:min-w-44" aria-label="Ministério do grupo"
             value={novo["grupo-area"] ?? ""} onChange={(e) => setNovo({ ...novo, "grupo-area": e.target.value })}>
             <option value="">Ministério…</option>
             {dados?.areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
           </select>
-          <input className={`${campo} flex-1`} placeholder="Novo grupo (ex.: Boa Obra)" value={novo["grupo-nome"] ?? ""}
+          <input className={`${campo} min-w-0 flex-1`} placeholder="Novo grupo (ex.: Boa Obra)" value={novo["grupo-nome"] ?? ""}
             onChange={(e) => setNovo({ ...novo, "grupo-nome": e.target.value })} />
           <button className={botao} onClick={async () => {
             const areaId = novo["grupo-area"] ?? "";
@@ -588,7 +673,7 @@ export default function Config() {
         <p className="text-sm text-gray-600">Marque as funções de cada pessoa. Isso define quem pode ser escalado (inclusive na escala manual) naquela função.</p>
         {dados?.usuarios.map((u) => (
           <details key={u.id} className={cartao}>
-            <summary className="cursor-pointer font-bold">
+            <summary className="cursor-pointer break-words font-bold">
               {u.nome}{!u.ativo && <span className={`${selo} ml-2 bg-gray-200 text-gray-600`}>Inativo</span>}{" "}
               <span className="font-normal text-gray-500">· {u.email} · {u.funcoes.length} função(ões)</span>
             </summary>

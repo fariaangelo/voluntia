@@ -114,7 +114,7 @@ export default function Regras() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-indigo-900">Regras de escala</h1>
         {!form && <button className={botao} onClick={() => setForm(novaRegra())} disabled={!dados}>Nova regra</button>}
@@ -138,7 +138,7 @@ export default function Regras() {
                 {r.tipo === "RODIZIO" ? "Rodízio" : "Fixo"}
               </span>
             </p>
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
               <button className={botaoSecundario} onClick={() => setForm(editarRegra(r))}>Editar</button>
               <button className={botaoPerigo} onClick={() => void excluir(r)}>Excluir</button>
             </span>
@@ -238,9 +238,9 @@ export default function Regras() {
             {form.pessoaIds.length > 0 && (
               <ol className="mt-3 space-y-1.5">
                 {form.pessoaIds.map((id, i) => (
-                  <li key={id} className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
-                    <span><strong>{i + 1}.</strong> {nomePessoa(id)}</span>
-                    <span className="flex gap-1.5">
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
+                    <span className="min-w-0 break-words"><strong>{i + 1}.</strong> {nomePessoa(id)}</span>
+                    <span className="flex shrink-0 gap-1.5">
                       <button className={botaoSecundario} disabled={i === 0} onClick={() => moverPessoa(i, -1)}>Subir</button>
                       <button className={botaoSecundario} disabled={i === form.pessoaIds.length - 1} onClick={() => moverPessoa(i, 1)}>Descer</button>
                     </span>
@@ -250,7 +250,7 @@ export default function Regras() {
             )}
           </fieldset>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button className={botao} onClick={() => void salvar()}>Salvar regra</button>
             <button className={botaoSecundario} onClick={() => setForm(undefined)}>Cancelar</button>
           </div>

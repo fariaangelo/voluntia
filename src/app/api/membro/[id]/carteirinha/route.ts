@@ -20,6 +20,7 @@ export const GET = rota(async (_req: Request, { params }: P) => {
     where: { id, igrejaId: ctx.igrejaId },
     select: {
       id: true, nome: true, papelGlobal: true, ativo: true, foto: true,
+      tipoMembro: { select: { chave: true, nome: true } },
       igreja: { select: { nome: true, logo: true, endereco: true } },
       funcoes: { select: { funcao: { select: { nome: true } } } },
     },
@@ -45,7 +46,8 @@ export const GET = rota(async (_req: Request, { params }: P) => {
   return Response.json({
     carteirinha: {
       nome: usuario.nome,
-      papel: usuario.papelGlobal,
+      papel: usuario.tipoMembro?.chave ?? usuario.papelGlobal,
+      tipoNome: usuario.tipoMembro?.nome ?? null,
       ativo: usuario.ativo,
       foto: usuario.foto ?? null,
       funcoes: usuario.funcoes.map((f) => f.funcao.nome),

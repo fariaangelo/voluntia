@@ -249,9 +249,9 @@ export default function Escalas() {
 
   function linhaRepertorio(e: Evento, item: RepertorioItem, idx: number, total: number) {
     return (
-      <li key={item.id} className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2">
+      <li key={item.id} className="flex flex-wrap items-start gap-2 rounded-lg bg-gray-50 px-3 py-2">
         <span className="w-6 shrink-0 font-bold text-gray-500">{idx + 1}.</span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 basis-32 break-words">
           <a href={comBase(`/musicas/${item.musica.id}`)} className="font-semibold text-indigo-800 hover:underline">
             {item.musica.titulo}
           </a>
@@ -261,7 +261,7 @@ export default function Escalas() {
           )}
         </span>
         {e.podeRepertorio && (
-          <span className="flex shrink-0 gap-1">
+          <span className="ml-auto flex shrink-0 gap-1">
             <button className={`${iconeBtn} p-1.5`} title="Subir na ordem" aria-label={`Subir ${item.musica.titulo}`}
               disabled={idx === 0} onClick={() => void moverMusica(item, -1)}>
               <IconeCima />
@@ -315,7 +315,7 @@ export default function Escalas() {
     const minha = dados?.euId === x.usuarioId;
     return (
       <li key={x.id} className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{x.usuario.nome}</span>
+        <span className="min-w-0 break-words font-semibold">{x.usuario.nome}</span>
         <span className={`${selo} ${st.classe}`}>{st.texto}</span>
         {x.status === "RECUSADO" && x.motivo && <span className="text-sm text-red-700">“{x.motivo}”</span>}
         {minha && x.status === "PENDENTE" && (
@@ -341,11 +341,11 @@ export default function Escalas() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">Escalas</h1>
 
       <section className={`${cartao} flex flex-wrap items-end gap-3`}>
-        <div className="min-w-44 flex-1">
+        <div className="min-w-0 flex-1 basis-44">
           <h2 className="text-base font-bold text-indigo-900">Próximas 4 semanas</h2>
           <p className="text-sm text-gray-600 capitalize">{periodoTexto}</p>
           <p className="text-sm text-gray-500">Somente dias com culto — cultos já realizados não aparecem.</p>
@@ -494,7 +494,7 @@ export default function Escalas() {
                   <a className="text-indigo-700 underline" href={e.linkTransmissao} target="_blank" rel="noreferrer">Link da transmissão</a>
                 </p>
               )}
-              {e.observacoes && <p className="text-sm whitespace-pre-wrap text-gray-600">{e.observacoes}</p>}
+              {e.observacoes && <p className="break-words text-sm whitespace-pre-wrap text-gray-600">{e.observacoes}</p>}
             </div>
             <span className="flex shrink-0 gap-1.5">
               {e.podeRepertorio && editandoEvento !== e.id && (
@@ -558,7 +558,7 @@ export default function Escalas() {
                 <textarea id={`ev-obs-${e.id}`} rows={2} className={campoEvento} placeholder="Ex.: Santa Ceia, culto de jovens…"
                   value={formEvento.observacoes} onChange={(ev) => setFormEvento({ ...formEvento, observacoes: ev.target.value })} />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button className={botao} onClick={() => void salvarEdicao(e)}>Salvar alterações</button>
                 <button className={botaoSecundario} onClick={() => setEditandoEvento(null)}>Cancelar</button>
               </div>
@@ -595,7 +595,7 @@ export default function Escalas() {
                         const minha = dados?.euId === x.usuarioId;
                         return (
                           <li key={x.id} className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold">{x.usuario.nome}</span>
+                            <span className="min-w-0 break-words font-semibold">{x.usuario.nome}</span>
                             <span className={`${selo} ${st.classe}`}>{st.texto}</span>
                             {x.status === "RECUSADO" && x.motivo && <span className="text-sm text-red-700">“{x.motivo}”</span>}
                             {minha && x.status === "PENDENTE" && (
@@ -624,7 +624,7 @@ export default function Escalas() {
                   {podeEscalarEsc && !completa && (
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       <select aria-label={`Pessoa para ${v.funcao.nome}`}
-                        className="min-w-48 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm"
+                        className="min-w-0 flex-1 basis-48 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm sm:min-w-48"
                         value={selecionado[chave] ?? ""}
                         onChange={(ev) => setSelecionado((p) => ({ ...p, [chave]: ev.target.value }))}>
                         <option value="">Escolher pessoa com {v.funcao.nome}…</option>
@@ -644,7 +644,7 @@ export default function Escalas() {
               <div className="rounded-xl border border-dashed border-gray-300 p-3">
                 <div className="flex flex-wrap gap-2">
                   <select aria-label="Função para adicionar a este culto"
-                    className="min-w-52 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm"
+                    className="min-w-0 flex-1 basis-52 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm sm:min-w-52"
                     value={funcaoParaAdicionar[e.id] ?? ""}
                     onChange={(ev) => setFuncaoParaAdicionar((p) => ({ ...p, [e.id]: ev.target.value }))}>
                     <option value="">Adicionar função/instrumento a este culto…</option>
@@ -757,7 +757,7 @@ export default function Escalas() {
                       <>
                         <div className="mt-2.5 flex flex-wrap gap-2">
                           <select aria-label={`Vocal para ${nomeGrupo}`}
-                            className="min-w-48 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm"
+                            className="min-w-0 flex-1 basis-48 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm sm:min-w-48"
                             value={selecionado[chaveVocal] ?? ""}
                             onChange={(ev) => setSelecionado((p) => ({ ...p, [chaveVocal]: ev.target.value }))}>
                             <option value="">Escolher vocal deste grupo…</option>
@@ -788,7 +788,7 @@ export default function Escalas() {
                   {e.podeRepertorio && itens.length < 3 && (
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       <select aria-label={`Louvor para ${nomeGrupo}`}
-                        className="min-w-52 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm"
+                        className="min-w-0 flex-1 basis-52 rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm sm:min-w-52"
                         value={musicaSelecionada[chaveSel] ?? ""}
                         onChange={(ev) => setMusicaSelecionada((pp) => ({ ...pp, [chaveSel]: ev.target.value }))}>
                         <option value="">Escolher louvor…</option>

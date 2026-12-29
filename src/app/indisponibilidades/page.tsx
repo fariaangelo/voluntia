@@ -63,7 +63,7 @@ export default function Indisponibilidades() {
   const hojeISO = hoje();
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <h1 className="text-xl font-bold text-indigo-900">
         {dados?.admin ? "Indisponibilidades" : "Minhas indisponibilidades"}
       </h1>
@@ -106,11 +106,11 @@ export default function Indisponibilidades() {
                   {dias(p)} dia(s){encerrado ? " · encerrado" : ""}
                 </span>
               </p>
-              <p className="text-sm text-gray-600">
+              <p className="break-words text-sm text-gray-600">
                 {p.usuario.nome}{p.motivo ? ` · ${p.motivo}` : ""}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button className={botaoSecundario} onClick={() => setForm({
                 id: p.id, usuarioId: p.usuarioId,
                 inicio: p.dataInicio.slice(0, 10), fim: p.dataFim.slice(0, 10), motivo: p.motivo ?? "",
@@ -150,7 +150,7 @@ export default function Indisponibilidades() {
             <input id="indisp-motivo" className={campo} placeholder="Ex.: Férias, viagem, cirurgia…"
               value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })} />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button className={botao} onClick={() => void salvar()}>Salvar período</button>
             <button className={botaoSecundario} onClick={() => setForm(undefined)}>Cancelar</button>
           </div>

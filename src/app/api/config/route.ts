@@ -3,11 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { rota, lerJson, HttpError } from "@/server/http";
 import { exigirUsuario } from "@/server/auth/session";
 import {
-  exigir, podeAdministrar, podeGerirMusica, ehAdmin, ehPastor, ehLiderLouvor, ehLiderDe, ehLiderDeAlgum, ehCoordenadorDe,
+  exigir, podeAdministrar, podeGerirMusica, ehAdmin, ehPastor, ehLiderLouvorEfetivo, ehLiderDe, ehLiderDeAlgum, ehCoordenadorDe, podeAcesso,
   bloqueadoPelaMatriz,
   gruposLiderados, areasCoordenadas, type Contexto,
 } from "@/server/auth/permissoes";
 import { carregarMatriz, salvarMatriz, type CelulaMatriz } from "@/server/services/permissoes.service";
+import { listarTiposMembro, salvarTipoMembro, excluirTipoMembro, definirTipoPadrao } from "@/server/services/tipos-membro.service";
 import { registrarAuditoria } from "@/server/audit";
 import type { Prisma } from "@prisma/client";
 
@@ -62,9 +63,16 @@ const acao = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("permissoes"),
     linhas: z.array(z.object({
-      recurso: z.string().min(1).max(40), papel: z.string().min(1).max(30), liberado: z.boolean(),
-    })).min(1).max(300),
+      recurso: z.string().min(1).max(40), papel: z.string().min(1).max(40), liberado: z.boolean(),
+    })).min(1).max(600),
   }),
+  z.object({
+    tipo: z.literal("tipo_membro"), id: z.string().optional(),
+    nome: z.string().trim().min(2, "Informe o nome do tipo (mínimo 2 letras)").max(60),
+    copiarDe: z.string().max(40).nullable().optional(),
+  }),
+  z.object({ tipo: z.literal("tipo_membro_excluir"), id: z.string() }),
+  z.object({ tipo: z.literal("tipo_membro_padrao"), id: z.string() }),
 ]);
 
 // Gestor (ADMIN/PASTOR) faz tudo. Líder de grupo/coordenador só na(s) sua(s) área(s):
@@ -73,7 +81,7 @@ const acao = z.discriminatedUnion("tipo", [
 async function liderOuCoordenadorDaArea(ctx: Contexto, areaId: string): Promise<boolean> {
   if (ehCoordenadorDe(ctx, areaId)) return true;
   // Líder de louvor (global): qualquer área que tenha grupos de louvor.
-  if (ehLiderLouvor(ctx) && (await prisma.grupo.count({ where: { areaId } })) > 0) return true;
+  if (ehLiderLouvorEfetivo(ctx) && (await prisma.grupo.count({ where: { areaId } })) > 0) return true;
   const liderados = gruposLiderados(ctx);
   if (!liderados.length) return false;
   const grupos = await prisma.grupo.findMany({ where: { id: { in: liderados }, areaId }, select: { id: true } });
@@ -103,11 +111,14 @@ async function podeAgirNaConfig(ctx: Contexto, d: z.infer<typeof acao>): Promise
         prisma.funcao.findFirst({ where: { id: d.funcaoId }, select: { areaId: true } }),
       ]);
       return !!funcao
-        && (modeloGrupos.some((g) => ehLiderDe(ctx, g.grupoId)) || (ehLiderLouvor(ctx) && modeloGrupos.length > 0))
+        && (modeloGrupos.some((g) => ehLiderDe(ctx, g.grupoId)) || (ehLiderLouvorEfetivo(ctx) && modeloGrupos.length > 0))
         && (await liderOuCoordenadorDaArea(ctx, funcao.areaId));
     }
     case "permissoes":
-      // A matriz decide quem é administrador: só o ADMIN pode alterá-la.
+    case "tipo_membro":
+    case "tipo_membro_excluir":
+    case "tipo_membro_padrao":
+      // Matriz e tipos de membro: só o ADMIN pode alterar.
       return ehAdmin(ctx);
     case "regra_excluir": {
       const regra = await prisma.regraEscala.findFirst({
@@ -115,7 +126,7 @@ async function podeAgirNaConfig(ctx: Contexto, d: z.infer<typeof acao>): Promise
         include: { modelo: { include: { grupos: { select: { grupoId: true } } } }, funcao: { select: { areaId: true } } },
       });
       return !!regra
-        && (regra.modelo.grupos.some((g) => ehLiderDe(ctx, g.grupoId)) || (ehLiderLouvor(ctx) && regra.modelo.grupos.length > 0))
+        && (regra.modelo.grupos.some((g) => ehLiderDe(ctx, g.grupoId)) || (ehLiderLouvorEfetivo(ctx) && regra.modelo.grupos.length > 0))
         && (await liderOuCoordenadorDaArea(ctx, regra.funcao.areaId));
     }
     default:
@@ -131,7 +142,7 @@ export const GET = rota(async () => {
     // Líder/coordenador (e pastor) abrem a tela para ver os seus grupos e funções —
     // a menos que o administrador tenha bloqueado o recurso "config" para o papel.
     (!bloqueadoPelaMatriz(ctx, "config")
-      && (ehPastor(ctx) || ehLiderLouvor(ctx) || ehLiderDeAlgum(ctx) || areasCoordenadas(ctx).length > 0)),
+      && (ehPastor(ctx) || ehLiderLouvorEfetivo(ctx) || ehLiderDeAlgum(ctx) || areasCoordenadas(ctx).length > 0 || podeAcesso(ctx, "config"))),
     "Você não tem permissão para abrir as configurações.",
   );
   const { igrejaId } = ctx;
@@ -183,16 +194,17 @@ export const GET = rota(async () => {
   }
   // Matriz de permissões: só o ADMIN vê (e altera) — é ela que define quem é gestor.
   const permissoes = ehAdmin(ctx) ? await carregarMatriz(ctx) : null;
+  const tiposMembro = ehAdmin(ctx) ? await listarTiposMembro(igrejaId) : null;
   const perfil = {
     gestor,
     podeGerirMusica: podeGerirMusica(ctx),
-    liderLouvor: ehLiderLouvor(ctx),
+    liderLouvor: ehLiderLouvorEfetivo(ctx),
     liderGrupos: gruposLiderados(ctx),
     coordenadorAreas: areasCoordenadas(ctx),
     euId: ctx.id,
   };
   return Response.json({
-    igreja, areas, cultos, grupos, regras, perfil, permissoes,
+    igreja, areas, cultos, grupos, regras, perfil, permissoes, tiposMembro,
     usuarios: gestor ? usuarios : usuarios.map((u) => ({ ...u, email: "" })),
     indisponibilidades: indisponiveisVisiveis,
   });
@@ -209,6 +221,15 @@ export const POST = rota(async (req: Request) => {
   if (d.tipo === "permissoes") {
     await salvarMatriz(ctx, d.linhas as CelulaMatriz[]);
     return Response.json({ ok: true });
+  }
+  if (d.tipo === "tipo_membro") {
+    return Response.json(await salvarTipoMembro(ctx, d), { status: d.id ? 200 : 201 });
+  }
+  if (d.tipo === "tipo_membro_excluir") {
+    return Response.json(await excluirTipoMembro(ctx, d.id));
+  }
+  if (d.tipo === "tipo_membro_padrao") {
+    return Response.json(await definirTipoPadrao(ctx, d.id));
   }
   let id: string;
   let detalhes: Prisma.InputJsonObject | undefined;

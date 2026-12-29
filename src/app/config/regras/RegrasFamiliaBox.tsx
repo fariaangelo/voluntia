@@ -118,7 +118,7 @@ export default function RegrasFamiliaBox({ usuarios }: { usuarios: Usuario[] }) 
               ))}
             </div>
             {form.usuarioIds.length > 0 && (
-              <p className="mt-2 text-sm text-gray-600">
+              <p className="mt-2 break-words text-sm text-gray-600">
                 Selecionados ({form.usuarioIds.length}): {form.usuarioIds.map(nome).join(", ")}
               </p>
             )}
@@ -153,7 +153,7 @@ export default function RegrasFamiliaBox({ usuarios }: { usuarios: Usuario[] }) 
                   </button>
                 </span>
               </div>
-              <p className="mt-1.5 text-gray-700">{g.usuarioIds.map(nome).join(", ")}</p>
+              <p className="mt-1.5 break-words text-gray-700">{g.usuarioIds.map(nome).join(", ")}</p>
             </li>
           ))}
         </ul>

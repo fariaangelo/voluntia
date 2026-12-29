@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { HttpError } from "@/server/http";
 import { verificarAcesso } from "./tokens";
 import { RECURSOS, type Contexto, type Permissoes, type Recurso, type PapelGlobal } from "./permissoes";
+import { tipoEfetivoDoUsuario } from "@/server/services/tipos-membro.service";
 
 const ACCESS = "la_access";
 const REFRESH = "la_refresh";
@@ -35,13 +36,14 @@ export async function lerRefresh(): Promise<string | undefined> {
 export async function carregarContexto(usuarioId: string): Promise<Contexto> {
   const u = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    include: { gruposMembro: true, areasMembro: true },
+    include: { gruposMembro: true, areasMembro: true, tipoMembro: true },
   });
   if (!u || !u.ativo) throw new HttpError(401, "Não autenticado.");
+  const tipo = u.tipoMembro ?? await tipoEfetivoDoUsuario(u.igrejaId, u.tipoMembroId, u.papelGlobal);
   // Matriz de permissões da igreja: uma query por requisição, guardada no contexto.
   // O ADMIN ignora a matriz (podeAcesso sempre devolve true), então nem busca.
   const permissoes: Permissoes = new Map();
-  if (u.papelGlobal !== "ADMIN") {
+  if (!tipo.acessoTotal) {
     const linhas = await prisma.permissao.findMany({
       where: { igrejaId: u.igrejaId },
       select: { recurso: true, papel: true, liberado: true },
@@ -63,7 +65,10 @@ export async function carregarContexto(usuarioId: string): Promise<Contexto> {
     email: u.email,
     apelido: u.apelido,
     telefone: u.telefone,
-    papelGlobal: u.papelGlobal,
+    papelGlobal: tipo.chave,
+    tipoMembroId: tipo.id,
+    tipoNome: tipo.nome,
+    acessoTotal: tipo.acessoTotal,
     dataNascimento: u.dataNascimento ? u.dataNascimento.toISOString() : null,
     endereco: u.endereco,
     numero: u.numero,

@@ -65,7 +65,7 @@ export default function AvisoConfirmacao({ pendencias: prop }: { pendencias?: Pe
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9" />
           </svg>
         </span>
-        <div className="min-w-52 flex-1">
+        <div className="min-w-0 flex-1 break-words">
           <p className="font-semibold text-amber-900">
             Você foi escalado{pendencias.length > 1 ? ` (${pendencias.length} confirmações pendentes)` : ""} — confirme sua presença
           </p>

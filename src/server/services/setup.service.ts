@@ -3,6 +3,7 @@ import { HttpError } from "@/server/http";
 import { hashSenha, rejeitarSeVazada, validarSenha } from "@/server/auth/password";
 import { registrarAuditoria } from "@/server/audit";
 import { normalizarApelido } from "@/server/services/usuario.service";
+import { TIPOS_PADRAO } from "@/server/services/tipos-membro.service";
 
 // Áreas/funções iniciais de uma instalação nova (editáveis depois em Configurações).
 const AREAS_PADRAO: Record<string, string[]> = {
@@ -38,10 +39,17 @@ export async function criarPrimeiraIgreja(dados: {
       throw new HttpError(400, "Este e-mail já está em uso.");
 
     const igreja = await tx.igreja.create({ data: { nome: dados.igrejaNome.trim() } });
+    const tipos = await Promise.all(TIPOS_PADRAO.map((t) => tx.tipoMembro.create({
+      data: {
+        igrejaId: igreja.id, nome: t.nome, chave: t.chave, protegido: t.protegido,
+        acessoTotal: t.acessoTotal, padrao: t.padrao, ordem: t.ordem,
+      },
+    })));
+    const tipoAdmin = tipos.find((t) => t.chave === "ADMIN");
     const admin = await tx.usuario.create({
       data: {
         igrejaId: igreja.id, nome: dados.nomeAdmin.trim(), email, apelido, senhaHash,
-        papelGlobal: "ADMIN", emailVerificado: true,
+        papelGlobal: "ADMIN", tipoMembroId: tipoAdmin?.id ?? null, emailVerificado: true,
       },
     });
     for (const [nomeArea, funcoes] of Object.entries(AREAS_PADRAO)) {

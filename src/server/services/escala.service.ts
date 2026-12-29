@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/server/http";
 import {
-  exigir, podeAdministrar, podeAcesso, ehPastor, ehLiderLouvor, podeEscalarArea, podeResponderEscala, ehLiderDe,
+  exigir, podeAdministrar, podeAcesso, ehPastor, ehLiderLouvorEfetivo, podeMontarRepertorio, podeEscalarArea, podeResponderEscala, ehLiderDe,
   type Contexto,
 } from "@/server/auth/permissoes";
 import { registrarAuditoria } from "@/server/audit";
@@ -328,7 +328,7 @@ export async function listarProximas(ctx: Contexto, agora: Date = new Date()) {
 // (este só em funções de áreas que têm grupos de louvor) pode escalar manualmente.
 async function exigirPodeEscalar(ctx: Contexto, areaId: string, grupoIds: string[]) {
   let ehLouvor = false;
-  if (ehLiderLouvor(ctx))
+  if (ehLiderLouvorEfetivo(ctx))
     ehLouvor = (await prisma.grupo.count({ where: { areaId } })) > 0;
   exigir(
     podeEscalarArea(ctx, areaId) || grupoIds.some((g) => ehLiderDe(ctx, g)) || ehLouvor,
@@ -717,8 +717,7 @@ export async function responder(
 // ---------- Repertório do culto (louvores atribuídos ao evento, com ordem) ----------
 // Quem monta: gestor (ADMIN/PASTOR) ou líder de um dos grupos que tocam neste culto.
 
-export const podeMontarRepertorio = (ctx: Contexto, grupoIds: string[]) =>
-  podeAdministrar(ctx) || ehPastor(ctx) || grupoIds.some((g) => ehLiderDe(ctx, g)) || (ehLiderLouvor(ctx) && grupoIds.length > 0);
+export { podeMontarRepertorio };
 
 function exigirPodeRepertorio(ctx: Contexto, grupoIds: string[]) {
   exigir(
@@ -745,7 +744,7 @@ function exigirPodeAlterarGrupos(
   grupoIds: string[],
 ) {
   exigir(
-    podeAdministrar(ctx) || ehPastor(ctx) || ehLiderLouvor(ctx)
+    podeAdministrar(ctx) || ehPastor(ctx) || ehLiderLouvorEfetivo(ctx)
       || eventoGrupos.some((g) => ehLiderDe(ctx, g.grupoId))
       || grupoIds.some((g) => ehLiderDe(ctx, g)),
     "Você não pode alterar os grupos de louvor deste culto.",

@@ -11,13 +11,14 @@ export const GET = rota(async (req: Request) => {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.JWT_ACCESS_SECRET ?? "voluntia"));
     const usuario = await prisma.usuario.findFirst({
       where: { id: String(payload.sub), igrejaId: String(payload.igrejaId) },
-      select: { nome: true, papelGlobal: true, ativo: true, igreja: { select: { nome: true } } },
+      select: { nome: true, papelGlobal: true, ativo: true, tipoMembro: { select: { chave: true, nome: true } }, igreja: { select: { nome: true } } },
     });
     if (!usuario) return Response.json({ valido: false, erro: "Carteirinha não pertence a esta igreja." });
     return Response.json({
       valido: true,
       nome: usuario.nome,
-      papel: usuario.papelGlobal,
+      papel: usuario.tipoMembro?.chave ?? usuario.papelGlobal,
+      tipoNome: usuario.tipoMembro?.nome ?? null,
       igreja: usuario.igreja.nome,
       ativo: usuario.ativo,
     });

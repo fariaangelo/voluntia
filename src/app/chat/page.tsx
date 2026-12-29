@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { fetchApi } from "@/lib/api-client";
 import { botao, campo, cartao, selo, rotuloPapel, comBase } from "@/lib/ui";
 
-type Pessoa = { id: string; nome: string; papelGlobal: string; foto?: string | null };
+type Pessoa = { id: string; nome: string; papelGlobal: string; tipoNome?: string | null; foto?: string | null };
 type Msg = {
   id: string;
   conteudo: string;
@@ -131,17 +131,18 @@ function ChatConteudo() {
   }
 
   const tituloCanal = canal === "GERAL" ? "Canal geral" : contato?.nome ?? nomePessoa(canal);
-  const papelCanal = canal === "GERAL" ? null : contato?.papelGlobal ?? usuarios.find((u) => u.id === canal)?.papelGlobal;
+  const pessoaCanal = canal === "GERAL" ? null : contato ?? usuarios.find((u) => u.id === canal) ?? null;
+  const papelCanal = pessoaCanal ? rotuloPapel(pessoaCanal.papelGlobal, pessoaCanal.tipoNome) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-indigo-900">Chat da equipe</h1>
         <Link href={comBase("/")} className="text-sm text-indigo-700 underline">Início</Link>
       </div>
 
       <section className="grid gap-4 md:grid-cols-[18rem_1fr]">
-        <aside className={`${cartao} flex flex-col gap-3 p-3`}>
+        <aside className={`${cartao} flex min-w-0 flex-col gap-3 p-3`}>
           <div>
             <h2 className="text-sm font-bold text-indigo-900">Conversas</h2>
             <p className="mt-0.5 text-xs text-gray-500">O canal geral é visto por toda a igreja. Escolha um membro para conversar em particular.</p>
@@ -186,7 +187,7 @@ function ChatConteudo() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-gray-900">{u.nome}</span>
-                    <span className="block text-[11px] text-gray-500">{rotuloPapel(u.papelGlobal)}</span>
+                    <span className="block text-[11px] text-gray-500">{rotuloPapel(u.papelGlobal, u.tipoNome)}</span>
                   </span>
                 </button>
               );
@@ -194,16 +195,16 @@ function ChatConteudo() {
           </div>
         </aside>
 
-        <section className={`${cartao} flex h-[68vh] min-h-[26rem] flex-col overflow-hidden p-0`}>
+        <section className={`${cartao} flex h-[68vh] min-h-[26rem] min-w-0 flex-col overflow-hidden p-0`}>
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
             <div className="min-w-0">
-              <h2 className="flex items-center gap-2 truncate font-bold text-indigo-900">
-                {tituloCanal}
+              <h2 className="flex flex-wrap items-center gap-2 font-bold text-indigo-900">
+                <span className="min-w-0 break-words">{tituloCanal}</span>
                 {canal !== "GERAL" && (
                   <span className={`${selo} bg-indigo-50 text-[10px] text-indigo-700`}>privado</span>
                 )}
                 {papelCanal && (
-                  <span className={`${selo} bg-gray-100 text-[10px] text-gray-600`}>{rotuloPapel(papelCanal)}</span>
+                  <span className={`${selo} bg-gray-100 text-[10px] text-gray-600`}>{papelCanal}</span>
                 )}
               </h2>
               <p className="text-xs text-gray-500">
@@ -235,7 +236,7 @@ function ChatConteudo() {
                       {!minha && (
                         <p className="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
                           <span>{m.autor.nome}</span>
-                          <span className={`${selo} bg-indigo-50 text-[10px]`}>{rotuloPapel(m.autor.papelGlobal)}</span>
+                          <span className={`${selo} bg-indigo-50 text-[10px]`}>{rotuloPapel(m.autor.papelGlobal, m.autor.tipoNome)}</span>
                         </p>
                       )}
                       <p className="whitespace-pre-wrap break-words">{m.conteudo}</p>
@@ -260,7 +261,7 @@ function ChatConteudo() {
                   <label htmlFor="chat-mencao" className="text-xs font-semibold text-gray-600">Marcar membro:</label>
                   <select
                     id="chat-mencao"
-                    className="min-h-9 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm"
+                    className="min-h-9 max-w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm"
                     value=""
                     onChange={(e) => adicionarMencao(e.target.value)}
                   >
@@ -290,7 +291,7 @@ function ChatConteudo() {
                 )}
               </div>
             )}
-            <div className="flex gap-2 p-3">
+            <div className="flex flex-col gap-2 p-3 sm:flex-row">
               <input
                 className={campo}
                 placeholder={canal === "GERAL" ? "Digite sua mensagem para a equipe…" : `Mensagem para ${tituloCanal}…`}
@@ -311,7 +312,7 @@ function ChatConteudo() {
 
 export default function ChatInternoPage() {
   return (
-    <Suspense fallback={<main className="mx-auto w-full max-w-3xl p-6 text-sm text-gray-500">Carregando chat…</main>}>
+    <Suspense fallback={<main className="mx-auto w-full max-w-6xl p-6 text-sm text-gray-500">Carregando chat…</main>}>
       <ChatConteudo />
     </Suspense>
   );

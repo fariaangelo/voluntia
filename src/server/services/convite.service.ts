@@ -10,11 +10,11 @@ import { rejeitarSeVazada } from "@/server/auth/password";
 import { sha256Hex, tokenAleatorio } from "@/server/auth/tokens";
 import { exigirEmailReal } from "@/server/auth/email";
 import { enviarConfirmacao } from "@/server/services/confirmacao-email.service";
+import { chaveLegada, obterTipoPadrao } from "@/server/services/tipos-membro.service";
 
 // Convite por link (WhatsApp/e-mail): quem se cadastra entra sempre como MEMBRO.
 // Promover a pastor/admin/líder e atribuir funções/grupos é depois, pelo administrador em Membros.
 export async function criarConvite(ctx: Contexto, emailBruto: string, _papelSolicitado?: PapelGlobal) {
-  const papelGlobal: PapelGlobal = "MEMBRO";
   void _papelSolicitado;
   exigir(podeGerirMembros(ctx));
   const email = emailBruto.trim().toLowerCase();
@@ -23,12 +23,18 @@ export async function criarConvite(ctx: Contexto, emailBruto: string, _papelSoli
     throw new HttpError(409, "Já existe um usuário com este e-mail.");
   }
 
+  // Quem entra por convite sempre recebe o tipo padrão da igreja (normalmente MEMBRO).
+  const tipo = await obterTipoPadrao(ctx.igrejaId);
+  const papelGlobal = chaveLegada(tipo.chave);
   const token = tokenAleatorio();
   const expiraEm = new Date(Date.now() + env().CONVITE_TTL_DIAS * 86_400_000);
   const [, convite] = await prisma.$transaction([
     prisma.convite.deleteMany({ where: { igrejaId: ctx.igrejaId, email, usadoEm: null } }),
     prisma.convite.create({
-      data: { igrejaId: ctx.igrejaId, email, papelGlobal, tokenHash: sha256Hex(token), expiraEm, criadoPorId: ctx.id },
+      data: {
+        igrejaId: ctx.igrejaId, email, papelGlobal, tipoMembroId: tipo.id,
+        tokenHash: sha256Hex(token), expiraEm, criadoPorId: ctx.id,
+      },
     }),
   ]);
 
@@ -65,6 +71,10 @@ export async function aceitarConvite(token: string, d: { nome: string; apelido?:
   if (apelido && await prisma.usuario.findFirst({ where: { igrejaId: c.igrejaId, apelido }, select: { id: true } }))
     throw new HttpError(409, "Este apelido já está em uso. Escolha outro.");
   const senhaHash = await hashSenha(d.senha);
+  const tipoConvite = c.tipoMembroId
+    ? await prisma.tipoMembro.findFirst({ where: { id: c.tipoMembroId, igrejaId: c.igrejaId } })
+    : null;
+  const tipoPadrao = tipoConvite ?? await obterTipoPadrao(c.igrejaId);
 
   let assumiuPreCadastro = false;
   const usuario = await prisma.$transaction(async (tx) => {
@@ -103,6 +113,7 @@ export async function aceitarConvite(token: string, d: { nome: string; apelido?:
         telefone: d.telefone?.replace(/\D/g, "") || null,
         senhaHash,
         papelGlobal: c.papelGlobal,
+        tipoMembroId: tipoPadrao.id,
         // O link pode ter sido enviado por WhatsApp; a confirmação no e-mail prova que ele existe.
         emailVerificado: false,
       },

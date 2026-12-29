@@ -6,9 +6,14 @@ import { emailDeTeste, MENSAGEM_EMAIL_REAL } from "@/lib/email";
 import { campo, rotulo, botao, botaoSecundario, botaoPerigo, cartao, tituloSecao, selo, iconeBtn, rotuloPapel, ehGestorPapel, comBase } from "@/lib/ui";
 import { IconeLapiz, IconeX } from "@/lib/icones";
 
+type TipoMembro = {
+  id: string; nome: string; chave: string; protegido: boolean; acessoTotal: boolean;
+  padrao: boolean; ordem: number; usuarios?: number;
+};
 type Usuario = {
   id: string; nome: string; email: string; apelido?: string | null; telefone: string | null;
-  papelGlobal: string; ativo: boolean; deveTrocarSenha: boolean; ultimoLogin: string | null;
+  papelGlobal: string; tipoMembroId?: string | null; tipoMembro?: TipoMembro | null; tipoNome?: string | null;
+  acessoTotal?: boolean; ativo: boolean; deveTrocarSenha: boolean; ultimoLogin: string | null;
   emailVerificado?: boolean; preCadastro?: boolean;
   dataNascimento?: string | null; endereco?: string | null;
   numero?: string | null; bairro?: string | null; cidade?: string | null;
@@ -18,9 +23,9 @@ type Usuario = {
 type FuncaoCatalogo = { id: string; nome: string; areaId: string; area: { nome: string } };
 type GrupoCatalogo = { id: string; nome: string };
 type ConviteAberto = { id: string; criadoEm: string; expiraEm: string; usos: number };
-type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; papelGlobal: string; dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string };
+type FormNovo = { nome: string; email: string; apelido: string; telefone: string; senha: string; senha2: string; tipoMembroId: string; dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string };
 type FormEdicao = {
-  id: string; nome: string; email: string; apelido: string; telefone: string; papelGlobal: string; ativo: boolean;
+  id: string; nome: string; email: string; apelido: string; telefone: string; tipoMembroId: string; ativo: boolean;
   dataNascimento: string; endereco: string; numero: string; bairro: string; cidade: string;
   funcaoIds: string[]; grupoIds: string[];
 };
@@ -42,13 +47,14 @@ export default function Membros() {
   const [usuarios, setUsuarios] = useState<Usuario[]>();
   const [catalogoFuncoes, setCatalogoFuncoes] = useState<FuncaoCatalogo[]>([]);
   const [catalogoGrupos, setCatalogoGrupos] = useState<GrupoCatalogo[]>([]);
+  const [tiposMembro, setTiposMembro] = useState<TipoMembro[]>([]);
   const [euId, setEuId] = useState("");
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(true);
   const [erroPagina, setErroPagina] = useState("");
   const [modo, setModo] = useState<"direto" | "convite" | "grupo" | "pre">("direto");
-  const [preForm, setPreForm] = useState({ nome: "", papelGlobal: "MEMBRO", funcaoIds: [] as string[], grupoIds: [] as string[] });
-  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
+  const [preForm, setPreForm] = useState({ nome: "", tipoMembroId: "", funcaoIds: [] as string[], grupoIds: [] as string[] });
+  const [novo, setNovo] = useState<FormNovo>({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", tipoMembroId: "", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
   const [conviteEmail, setConviteEmail] = useState("");
   const [linkConvite, setLinkConvite] = useState("");
   const [diasGrupo, setDiasGrupo] = useState(15);
@@ -69,6 +75,7 @@ export default function Membros() {
       setEuId(j.euId);
       setCatalogoFuncoes(j.funcoes ?? []);
       setCatalogoGrupos(j.grupos ?? []);
+      setTiposMembro(j.tiposMembro ?? []);
     } else setErroPagina(j.erro ?? "Não foi possível carregar os membros.");
   }
   async function carregarConvitesAbertos() {
@@ -100,7 +107,7 @@ export default function Membros() {
     try {
       const r = await postJson("/api/usuarios", {
         nome: novo.nome.trim(), email: novo.email.trim(), apelido: novo.apelido.trim() || undefined, telefone: novo.telefone.trim() || undefined,
-        senha: novo.senha, papelGlobal: novo.papelGlobal,
+        senha: novo.senha, tipoMembroId: novo.tipoMembroId || tipoPadraoId || undefined,
         dataNascimento: novo.dataNascimento || undefined, endereco: novo.endereco.trim() || undefined,
         numero: novo.numero.trim() || undefined, bairro: novo.bairro.trim() || undefined, cidade: novo.cidade.trim() || undefined,
       });
@@ -113,7 +120,7 @@ export default function Membros() {
           : "Enviamos um link para ele(a) confirmar o e-mail. ") +
         "Entregue a senha a ele(a) (pode trocá-la depois em “Esqueci minha senha”).",
       );
-      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", papelGlobal: "MEMBRO", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
+      setNovo({ nome: "", email: "", apelido: "", telefone: "", senha: "", senha2: "", tipoMembroId: "", dataNascimento: "", endereco: "", numero: "", bairro: "", cidade: "" });
       await carregar();
     } finally { setEnviando(false); }
   }
@@ -123,13 +130,13 @@ export default function Membros() {
     setEnviando(true);
     try {
       const r = await postJson("/api/usuarios/pre-cadastro", {
-        nome: preForm.nome.trim(), papelGlobal: preForm.papelGlobal,
+        nome: preForm.nome.trim(), tipoMembroId: preForm.tipoMembroId || tipoPadraoId || undefined,
         funcaoIds: preForm.funcaoIds, grupoIds: preForm.grupoIds,
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return falhar(Object.values(j.detalhes ?? {}).flat().join(". ") || j.erro || "Não foi possível fazer o pré-cadastro.");
       salvarMsg(`Pré-cadastro de "${j.nome}" criado. Ele(a) já pode entrar nas escalas; quando se cadastrar pelo convite/link com o mesmo nome, assume este cadastro sem duplicar.`);
-      setPreForm({ nome: "", papelGlobal: "MEMBRO", funcaoIds: [], grupoIds: [] });
+      setPreForm({ nome: "", tipoMembroId: "", funcaoIds: [], grupoIds: [] });
       await carregar();
     } finally { setEnviando(false); }
   }
@@ -177,7 +184,7 @@ export default function Membros() {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         nome: editando.nome.trim(), email: editando.email.trim(), apelido: editando.apelido.trim() || null, telefone: editando.telefone.trim() || null,
-        papelGlobal: editando.papelGlobal, ativo: editando.ativo,
+        tipoMembroId: editando.tipoMembroId || tipoPadraoId || undefined, ativo: editando.ativo,
         dataNascimento: editando.dataNascimento || null, endereco: editando.endereco.trim() || null,
         numero: editando.numero.trim() || null, bairro: editando.bairro.trim() || null, cidade: editando.cidade.trim() || null,
         funcaoIds: editando.funcaoIds, grupoIds: editando.grupoIds,
@@ -256,9 +263,27 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
   const alternar = (ids: string[], id: string, marcado: boolean) =>
     marcado ? [...ids, id] : ids.filter((x) => x !== id);
   const areasDoCatalogo = [...new Map(catalogoFuncoes.map((f) => [f.area.nome, f])).keys()];
+  const tipoPadraoId = tiposMembro.find((t) => t.padrao)?.id ?? tiposMembro.find((t) => t.chave === "MEMBRO")?.id ?? tiposMembro[0]?.id ?? "";
+  const nomeTipo = (u: Usuario) => rotuloPapel(u.papelGlobal, u.tipoNome ?? u.tipoMembro?.nome);
+  const classeTipo = (u: Usuario) =>
+    ehGestorPapel(u.papelGlobal, u.tipoMembro?.acessoTotal ?? u.acessoTotal)
+      ? "bg-indigo-100 text-indigo-800"
+      : u.papelGlobal === "PASTOR" ? "bg-violet-100 text-violet-800"
+      : u.papelGlobal === "LIDER_LOUVOR" ? "bg-cyan-100 text-cyan-800"
+      : "bg-gray-200 text-gray-700";
+  const opcoesTipo = (valor: string) => (
+    <>
+      {!valor && tipoPadraoId && <option value={tipoPadraoId}>Selecione…</option>}
+      {tiposMembro.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.nome}{t.protegido || t.acessoTotal ? " (acesso total)" : t.padrao ? " (padrão)" : ""}
+        </option>
+      ))}
+    </>
+  );
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       <div className={fichaImpressao ? "space-y-5 print:hidden" : "space-y-5"}>
       <h1 className="text-xl font-bold text-indigo-900">Membros (contas de acesso)</h1>
       <p className="text-gray-600">
@@ -330,13 +355,10 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                       value={novo.cidade} onChange={(e) => setNovo({ ...novo, cidade: e.target.value })} />
                   </div>
                   <div>
-                    <label className={rotulo} htmlFor="m-papel">Tipo de acesso</label>
-                    <select id="m-papel" className={campo} value={novo.papelGlobal}
-                      onChange={(e) => setNovo({ ...novo, papelGlobal: e.target.value })}>
-                      <option value="MEMBRO">Membro (usa escalas e confirma presença)</option>
-                      <option value="ADMIN">Administrador (configurações, membros e escalas)</option>
-                      <option value="PASTOR">Pastor (todos os acessos, como administrador)</option>
-                      <option value="LIDER_LOUVOR">Líder de louvor (louvores e escalas de louvor)</option>
+                    <label className={rotulo} htmlFor="m-papel">Tipo de membro</label>
+                    <select id="m-papel" className={campo} value={novo.tipoMembroId || tipoPadraoId}
+                      onChange={(e) => setNovo({ ...novo, tipoMembroId: e.target.value })}>
+                      {opcoesTipo(novo.tipoMembroId || tipoPadraoId)}
                     </select>
                   </div>
                   <div>
@@ -372,9 +394,9 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                 {linkConvite && (
                   <div className="space-y-2">
                     <label className={rotulo} htmlFor="c-link">Link individual do convite (só para a pessoa convidada; válido por 7 dias) — copie e envie:</label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input id="c-link" className={campo} readOnly value={linkConvite} onFocus={(e) => e.target.select()} />
-                      <button className={botaoSecundario} onClick={() => { void navigator.clipboard?.writeText(linkConvite); salvarMsg("Link individual copiado."); }}>
+                      <button className={`${botaoSecundario} shrink-0`} onClick={() => { void navigator.clipboard?.writeText(linkConvite); salvarMsg("Link individual copiado."); }}>
                         Copiar link individual
                       </button>
                     </div>
@@ -406,13 +428,10 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                       value={preForm.nome} onChange={(e) => setPreForm({ ...preForm, nome: e.target.value })} />
                   </div>
                   <div>
-                    <label className={rotulo} htmlFor="pre-papel">Tipo de acesso</label>
-                    <select id="pre-papel" className={campo} value={preForm.papelGlobal}
-                      onChange={(e) => setPreForm({ ...preForm, papelGlobal: e.target.value })}>
-                      <option value="MEMBRO">Membro</option>
-                      <option value="PASTOR">Pastor</option>
-                      <option value="LIDER_LOUVOR">Líder de louvor</option>
-                      <option value="ADMIN">Administrador</option>
+                    <label className={rotulo} htmlFor="pre-papel">Tipo de membro</label>
+                    <select id="pre-papel" className={campo} value={preForm.tipoMembroId || tipoPadraoId}
+                      onChange={(e) => setPreForm({ ...preForm, tipoMembroId: e.target.value })}>
+                      {opcoesTipo(preForm.tipoMembroId || tipoPadraoId)}
                     </select>
                   </div>
                 </div>
@@ -479,9 +498,9 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                     <p className="text-sm font-semibold text-gray-700">
                       Este <strong>não</strong> é um link individual: pode compartilhar com todo o grupo. Cada pessoa cria a própria conta por ele.
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input id="g-link" className={campo} readOnly value={linkGrupo} onFocus={(e) => e.target.select()} />
-                      <button className={botaoSecundario} onClick={() => { void navigator.clipboard?.writeText(linkGrupo); salvarMsg("Link do grupo copiado."); }}>
+                      <button className={`${botaoSecundario} shrink-0`} onClick={() => { void navigator.clipboard?.writeText(linkGrupo); salvarMsg("Link do grupo copiado."); }}>
                         Copiar link do grupo
                       </button>
                     </div>
@@ -547,13 +566,10 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                               onChange={(e) => setEditando({ ...editando, telefone: e.target.value })} />
                           </div>
                           <div>
-                            <label className={rotulo} htmlFor={`e-papel-${u.id}`}>Tipo de acesso</label>
-                            <select id={`e-papel-${u.id}`} className={campo} value={editando.papelGlobal}
-                              onChange={(e) => setEditando({ ...editando, papelGlobal: e.target.value })}>
-                              <option value="MEMBRO">Membro</option>
-                              <option value="ADMIN">Administrador</option>
-                              <option value="PASTOR">Pastor</option>
-                              <option value="LIDER_LOUVOR">Líder de louvor</option>
+                            <label className={rotulo} htmlFor={`e-papel-${u.id}`}>Tipo de membro</label>
+                            <select id={`e-papel-${u.id}`} className={campo} value={editando.tipoMembroId || tipoPadraoId}
+                              onChange={(e) => setEditando({ ...editando, tipoMembroId: e.target.value })}>
+                              {opcoesTipo(editando.tipoMembroId || tipoPadraoId)}
                             </select>
                           </div>
                           <p className="flex items-end pb-2 text-sm text-gray-500">
@@ -657,22 +673,22 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                           )}
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button className={botao} onClick={() => void salvarEdicao()}>Salvar</button>
                           <button className={botaoSecundario} onClick={() => { setEditando(undefined); setTempGerada(null); }}>Cancelar</button>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-start gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800" aria-hidden>
                           {iniciais(u.nome)}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 basis-40">
                           <p className="truncate font-semibold">
                             {u.nome}
                             {u.id === euId && <span className={`${selo} ml-2 bg-sky-100 text-sky-800`}>você</span>}
-                            <span className={`${selo} ml-2 ${u.papelGlobal === "PASTOR" ? "bg-violet-100 text-violet-800" : u.papelGlobal === "LIDER_LOUVOR" ? "bg-cyan-100 text-cyan-800" : ehGestorPapel(u.papelGlobal) ? "bg-indigo-100 text-indigo-800" : "bg-gray-200 text-gray-700"}`}>
-                              {rotuloPapel(u.papelGlobal)}
+                            <span className={`${selo} ml-2 ${classeTipo(u)}`}>
+                              {nomeTipo(u)}
                             </span>
                             {u.deveTrocarSenha && <span className={`${selo} ml-1 bg-amber-100 text-amber-800`}>senha temporária</span>}
                             {u.preCadastro && <span className={`${selo} ml-1 bg-amber-100 text-amber-800`}>pré-cadastro</span>}
@@ -691,13 +707,13 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
                             </div>
                           )}
                         </div>
-                        <div className="flex shrink-0 gap-1.5">
+                        <div className="ml-auto flex shrink-0 gap-1.5">
                           <button className={iconeBtn} title="Imprimir ficha" aria-label={`Imprimir ficha de ${u.nome}`}
                             onClick={() => setFichaImpressao(u)}>
                             🖨️
                           </button>
                           <button className={iconeBtn} title="Editar" aria-label={`Editar ${u.nome}`}
-                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", papelGlobal: u.papelGlobal, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", numero: u.numero ?? "", bairro: u.bairro ?? "", cidade: u.cidade ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
+                            onClick={() => { setTempGerada(null); setEditando({ id: u.id, nome: u.nome, email: u.email, apelido: u.apelido ?? "", telefone: u.telefone ?? "", tipoMembroId: u.tipoMembroId ?? tiposMembro.find((t) => t.chave === u.papelGlobal)?.id ?? tipoPadraoId, ativo: u.ativo, dataNascimento: u.dataNascimento ? u.dataNascimento.slice(0, 10) : "", endereco: u.endereco ?? "", numero: u.numero ?? "", bairro: u.bairro ?? "", cidade: u.cidade ?? "", funcaoIds: (u.funcoes ?? []).map((f) => f.funcaoId), grupoIds: (u.gruposMembro ?? []).map((g) => g.grupoId) }); }}>
                             <IconeLapiz />
                           </button>
                           <button
@@ -722,7 +738,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
 
       {fichaImpressao && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:p-0 print:shadow-none">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto break-words rounded-2xl bg-white p-5 shadow-2xl sm:p-6 print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:p-0 print:shadow-none">
             {igreja && (
               <div className="mb-4 flex items-center gap-3 border-b border-gray-200 pb-3">
                 {igreja.logo && (
@@ -741,7 +757,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
             </div>
 
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="font-semibold text-gray-500">Papel</dt><dd className="text-gray-900">{rotuloPapel(fichaImpressao.papelGlobal)}</dd></div>
+              <div><dt className="font-semibold text-gray-500">Tipo de membro</dt><dd className="text-gray-900">{nomeTipo(fichaImpressao)}</dd></div>
               <div><dt className="font-semibold text-gray-500">Situação</dt><dd className="text-gray-900">{fichaImpressao.ativo ? "Ativo" : "Inativo"}</dd></div>
               <div><dt className="font-semibold text-gray-500">E-mail</dt><dd className="text-gray-900">{fichaImpressao.email}</dd></div>
               <div><dt className="font-semibold text-gray-500">Telefone</dt><dd className="text-gray-900">{fichaImpressao.telefone || "—"}</dd></div>

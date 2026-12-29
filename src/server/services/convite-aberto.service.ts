@@ -8,6 +8,7 @@ import { normalizarApelido } from "@/server/services/usuario.service";
 import { sha256Hex, tokenAleatorio } from "@/server/auth/tokens";
 import { exigirEmailReal } from "@/server/auth/email";
 import { enviarConfirmacao } from "@/server/services/confirmacao-email.service";
+import { chaveLegada, obterTipoPadrao } from "@/server/services/tipos-membro.service";
 
 // Convite aberto (link único para grupo/WhatsApp): várias pessoas se cadastram
 // com o mesmo link até ele expirar ou ser revogado. Todas entram como MEMBRO;
@@ -94,6 +95,7 @@ export async function aceitarConviteAberto(
     throw new HttpError(409, "Este apelido já está em uso. Escolha outro.");
 
   const senhaHash = await hashSenha(d.senha);
+  const tipoPadrao = await obterTipoPadrao(c.igrejaId);
 
   let assumiuPreCadastro = false;
   const usuario = await prisma.$transaction(async (tx) => {
@@ -137,7 +139,8 @@ export async function aceitarConviteAberto(
         apelido,
         telefone: d.telefone?.replace(/\D/g, "") || null,
         senhaHash,
-        papelGlobal: "MEMBRO",
+        papelGlobal: chaveLegada(tipoPadrao.chave),
+        tipoMembroId: tipoPadrao.id,
         emailVerificado: false, // o link é compartilhável; a confirmação prova o e-mail
       },
     });

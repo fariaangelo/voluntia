@@ -261,7 +261,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
   );
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -358,7 +358,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
               onClick={() => void buscarTudo()}>
               {buscandoTudo ? "Buscando…" : "Buscar tudo automaticamente"}
             </button>
-            <p className="min-w-52 flex-1 text-sm text-gray-700">
+            <p className="min-w-0 flex-1 basis-64 text-sm text-gray-700">
               Preenche <strong>cifra e letra</strong>, <strong>link do YouTube</strong> e <strong>link do Spotify</strong>
               a partir do título e do artista — só o que estiver em branco.
             </p>
@@ -427,7 +427,7 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
                       <strong>Cifra:</strong> {candidato.cifra.split("\n").slice(0, 3).join(" / ")}{candidato.cifra.includes("\n") ? "…" : ""}
                     </p>
                   )}
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button className={botao} onClick={aplicarCandidato}>Aplicar no louvor</button>
                     <button className={botaoSecundario} onClick={() => setCandidato(null)}>Descartar</button>
                   </div>
@@ -441,10 +441,10 @@ export default function Musica({ params }: { params: Promise<{ id: string }> }) 
             {campoTexto("linkYoutube", "Link do YouTube")}
             <div>
               <label className={rotulo} htmlFor="campo-linkSpotify">Link do Spotify</label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input id="campo-linkSpotify" className={campo} value={f.linkSpotify ?? ""}
                   onChange={(e) => setF({ ...f, linkSpotify: e.target.value })} />
-                <button type="button" className={botaoSecundario} disabled={buscandoSpotify}
+                <button type="button" className={`${botaoSecundario} shrink-0`} disabled={buscandoSpotify}
                   onClick={() => void buscarSpotify()}>
                   {buscandoSpotify ? "Buscando…" : "Buscar"}
                 </button>

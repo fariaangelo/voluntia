@@ -28,7 +28,7 @@ export default function MaisUsadas() {
   }, [limite]);
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-indigo-900">Louvores mais utilizados</h1>

@@ -6,7 +6,7 @@ import { cartao, selo, rotuloPapel, ehGestorPapel, comBase } from "@/lib/ui";
 import AvisoConfirmacao from "./AvisoConfirmacao";
 
 type Usuario = {
-  nome: string; email: string; papelGlobal: string; deveTrocarSenha?: boolean;
+  nome: string; email: string; papelGlobal: string; tipoNome?: string | null; acessoTotal?: boolean; deveTrocarSenha?: boolean;
   grupos?: Record<string, string>; areas?: Record<string, string>;
   acessos?: string[];    // recursos que a matriz libera para este usuário
   bloqueados?: string[]; // recursos que o admin desligou para o papel dele
@@ -59,7 +59,7 @@ export default function Home() {
       ? [{ href: "/escola-biblica", titulo: "Escola Bíblica", desc: "Alunos, presença e notas das aulas.", icone: "voluntia-escola-biblica.png" }]
       : []),
     ...(podeConfig
-      ? [{ href: "/config", titulo: "Configurações", desc: ehGestorPapel(usuario?.papelGlobal ?? "") ? "Cultos, ministérios, funções, grupos e pessoas." : "Suas funções, grupos que você lidera e escalas de louvor.", icone: "voluntia-configuracoes.png" }]
+      ? [{ href: "/config", titulo: "Configurações", desc: ehGestorPapel(usuario?.papelGlobal ?? "", usuario?.acessoTotal) ? "Cultos, ministérios, funções, grupos e pessoas." : "Suas funções, grupos que você lidera e escalas de louvor.", icone: "voluntia-configuracoes.png" }]
       : []),
   ];
 
@@ -67,7 +67,7 @@ export default function Home() {
   const nomeMesCap = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
       {usuario === undefined && (
         <div className="space-y-4" aria-busy="true" aria-label="Carregando painel">
           <div className="h-6 w-48 animate-pulse rounded-md bg-gray-200" />
@@ -91,7 +91,7 @@ export default function Home() {
             <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
               Organização da igreja
             </span>
-            <h1 className="mt-3 max-w-2xl text-2xl font-bold leading-tight sm:text-3xl">
+            <h1 className="hero-titulo mt-3 max-w-2xl text-2xl font-bold leading-tight sm:text-3xl">
               Escalas, louvores e Escola Bíblica da igreja em um só lugar.
             </h1>
             <p className="mt-3 max-w-2xl text-blue-100">
@@ -112,7 +112,7 @@ export default function Home() {
           <p className="flex flex-wrap items-center gap-2">
             Olá, <strong>{usuario.nome}</strong>
             <span className={`${selo} bg-indigo-50 font-semibold text-indigo-700`}>
-              {rotuloPapel(usuario.papelGlobal)}
+              {rotuloPapel(usuario.papelGlobal, usuario.tipoNome)}
             </span>
           </p>
           {usuario.deveTrocarSenha && (
