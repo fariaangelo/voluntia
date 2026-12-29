@@ -609,3 +609,46 @@ model Permissao {
   @@index([igrejaId])
   @@map("permissoes")
 }
+
+// ---------- Regras de Família (rodízio) ----------
+model RegraFamilia {
+  id         String   @id @default(cuid())
+  igrejaId   String   @map("igreja_id")
+  usuarioAId String   @map("usuario_a_id")
+  usuarioBId String   @map("usuario_b_id")
+  tipo       String // "SEMPRE_JUNTOS" | "NUNCA_JUNTOS"
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  @@unique([igrejaId, usuarioAId, usuarioBId])
+  @@index([igrejaId])
+  @@map("regras_familia")
+}
+
+// ---------- Trocas de Escala ----------
+model TrocaEscala {
+  id            String    @id @default(cuid())
+  igrejaId      String    @map("igreja_id")
+  escalaId      String    @map("escala_id")
+  solicitanteId String    @map("solicitante_id")
+  substitutoId  String    @map("substituto_id")
+  status        String    @default("PENDENTE") // "PENDENTE" | "APROVADA" | "RECUSADA" | "CANCELADA"
+  motivo        String?   @db.Text
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  respondidoEm  DateTime? @map("respondido_em")
+
+  @@index([igrejaId, status])
+  @@index([escalaId])
+  @@map("trocas_escala")
+}
+
+// ---------- Chat Interno ----------
+model MensagemChat {
+  id       String   @id @default(cuid())
+  igrejaId String   @map("igreja_id")
+  autorId  String   @map("autor_id")
+  conteudo String   @db.Text
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([igrejaId, criadoEm])
+  @@map("mensagens_chat")
+}

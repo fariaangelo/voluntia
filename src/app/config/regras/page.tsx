@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import RegrasFamiliaBox from "./RegrasFamiliaBox";
 import { fetchApi, postJson } from "@/lib/api-client";
 import { campo, rotulo, botao, botaoSecundario, botaoPerigo, cartao, tituloSecao, selo, comBase } from "@/lib/ui";
 
@@ -255,6 +256,14 @@ export default function Regras() {
           </div>
         </section>
       )}
+
+      <section className={`${cartao} space-y-3`}>
+        <h2 className="text-lg font-bold text-indigo-900">Regras de Família (rodízio)</h2>
+        <p className="text-sm text-gray-600">
+          Defina pares de membros que devem servir <strong>sempre juntos</strong> (ex.: casal) ou <strong>nunca no mesmo culto</strong> (ex.: pais que revezam).
+        </p>
+        <RegrasFamiliaBox usuarios={dados?.usuarios ?? []} />
+      </section>
     </main>
   );
 }

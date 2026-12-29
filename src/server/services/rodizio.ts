@@ -26,6 +26,43 @@ export function escolherPessoas(
 
 export type PeriodoIndisponivel = { usuarioId: string; inicio: string; fim: string }; // "YYYY-MM-DD" (data local)
 
+export type RegraFamiliaItem = {
+  usuarioAId: string;
+  usuarioBId: string;
+  tipo: "SEMPRE_JUNTOS" | "NUNCA_JUNTOS" | string;
+};
+
+/**
+ * Filtra/prioriza candidatos com base nas regras de família:
+ * - NUNCA_JUNTOS: remove candidato se o par já está escalado no mesmo culto.
+ * - SEMPRE_JUNTOS: coloca na frente quem tem par já escalado no mesmo culto.
+ */
+export function aplicarRegrasFamilia(
+  candidatos: string[],
+  jaEscaladosNoEvento: Set<string>,
+  regras: RegraFamiliaItem[],
+): string[] {
+  const proibidos = new Set<string>();
+  const priorizados = new Set<string>();
+  for (const r of regras) {
+    const aNoEvento = jaEscaladosNoEvento.has(r.usuarioAId);
+    const bNoEvento = jaEscaladosNoEvento.has(r.usuarioBId);
+    if (r.tipo === "NUNCA_JUNTOS") {
+      if (aNoEvento) proibidos.add(r.usuarioBId);
+      if (bNoEvento) proibidos.add(r.usuarioAId);
+    } else if (r.tipo === "SEMPRE_JUNTOS") {
+      if (aNoEvento) priorizados.add(r.usuarioBId);
+      if (bNoEvento) priorizados.add(r.usuarioAId);
+    }
+  }
+  const filtrados = candidatos.filter((id) => !proibidos.has(id));
+  if (priorizados.size === 0) return filtrados;
+  return [
+    ...filtrados.filter((id) => priorizados.has(id)),
+    ...filtrados.filter((id) => !priorizados.has(id)),
+  ];
+}
+
 // Compara como texto: datas ISO "YYYY-MM-DD" ordenam igual ao calendário.
 export function indisponivelEm(periodos: PeriodoIndisponivel[], usuarioId: string, dataIsoLocal: string): boolean {
   return periodos.some((p) => p.usuarioId === usuarioId && p.inicio <= dataIsoLocal && dataIsoLocal <= p.fim);

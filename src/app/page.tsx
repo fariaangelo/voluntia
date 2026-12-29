@@ -50,6 +50,7 @@ export default function Home() {
       ? [{ href: "/mais-usadas", titulo: "Louvores mais utilizados", desc: "Ranking dos louvores mais usados nos cultos.", icone: "voluntia-mais-usadas.png" }]
       : []),
     { href: "/indisponibilidades", titulo: "Minhas indisponibilidades", desc: "Férias e ausências: nesses dias você não é escalado.", icone: "voluntia-indisponibilidades.png" },
+    { href: "/chat", titulo: "Chat da equipe", desc: "Converse com os membros e líderes da igreja.", icone: "voluntia-ministerios.png" },
     { href: "/carteirinha", titulo: "Carteirinha", desc: "Carteirinha digital com QR para conferência.", icone: "voluntia-carteirinha.png" },
     ...(tem("membros")
       ? [{ href: "/membros", titulo: "Membros", desc: "Cadastrar pessoas, convites e acessos ao aplicativo.", icone: "voluntia-ministerios.png" }]
