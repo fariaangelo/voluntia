@@ -258,9 +258,11 @@ export default function Regras() {
       )}
 
       <section className={`${cartao} space-y-3`}>
-        <h2 className="text-lg font-bold text-indigo-900">Regras de Família (rodízio)</h2>
+        <h2 className="text-lg font-bold text-indigo-900">Famílias na escala</h2>
         <p className="text-sm text-gray-600">
-          Defina pares de membros que devem servir <strong>sempre juntos</strong> (ex.: casal) ou <strong>nunca no mesmo culto</strong> (ex.: pais que revezam).
+          Agrupe familiares para a geração automática: <strong>nunca no mesmo culto</strong> (ex.: pais que revezam)
+          ou <strong>sempre juntos</strong> (ex.: casal que serve no mesmo culto). As regras valem também para as
+          regras de família antigas cadastradas em pares.
         </p>
         <RegrasFamiliaBox usuarios={dados?.usuarios ?? []} />
       </section>

@@ -32,6 +32,18 @@ export type RegraFamiliaItem = {
   tipo: "SEMPRE_JUNTOS" | "NUNCA_JUNTOS" | string;
 };
 
+export type RegraFamiliaGrupo = {
+  tipo: "SEMPRE_JUNTOS" | "NUNCA_JUNTOS" | string;
+  membros: string[];
+};
+
+// Regras antigas (par a par) continuam valendo junto com os grupos familiares novos.
+export function normalizarParesFamilia(pares: RegraFamiliaItem[]): RegraFamiliaGrupo[] {
+  return pares
+    .map((p) => ({ tipo: p.tipo, membros: [p.usuarioAId, p.usuarioBId] }))
+    .filter((g) => g.membros.length >= 2);
+}
+
 /**
  * Filtra/prioriza candidatos com base nas regras de família:
  * - NUNCA_JUNTOS: remove candidato se o par já está escalado no mesmo culto.

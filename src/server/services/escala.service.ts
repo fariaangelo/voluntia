@@ -6,7 +6,10 @@ import {
 } from "@/server/auth/permissoes";
 import { registrarAuditoria } from "@/server/audit";
 import type { Prisma } from "@prisma/client";
-import { escolherPessoas, indisponivelEm, indiceRodizio, type PeriodoIndisponivel } from "./rodizio";
+import {
+  indisponivelEm, indiceRodizio, normalizarParesFamilia,
+  type PeriodoIndisponivel, type RegraFamiliaGrupo,
+} from "./rodizio";
 import { dataLocalISO, janelaProximas4Semanas } from "@/lib/janela-escalas";
 import { ehFuncaoVocal } from "@/lib/vocal";
 import { normalizarNome } from "@/lib/normalizar-nome";
@@ -25,29 +28,124 @@ type RegraModeloAuto = {
   pessoas: { usuarioId: string }[];
 };
 
-function montarEscalasAutomaticas(
+type PlanoVaga = {
+  funcaoId: string;
+  grupoId: string | null;
+  quantidade: number;
+  ordem: string[];
+  selecionados: string[];
+};
+
+export function montarEscalasAutomaticas(
   vagas: VagaModeloAuto[],
   regras: RegraModeloAuto[],
   gruposDoEvento: string[],
   data: Date,
   iso: string,
   periodos: PeriodoIndisponivel[],
+  familia: RegraFamiliaGrupo[] = [],
 ) {
-  return vagas.filter((v) => v.ativaPorPadrao).flatMap((v) => {
+  const planos: PlanoVaga[] = [];
+  for (const v of vagas) {
+    if (!v.ativaPorPadrao) continue;
     const r = regras.find((x) => x.funcaoId === v.funcaoId);
-    if (!r || !r.pessoas.length) return [];
+    if (!r || !r.pessoas.length) continue;
     const pessoas = r.pessoas.map((p) => p.usuarioId);
     const ini = r.tipo === "RODIZIO" ? indiceRodizio(data, r.ancora ?? data, r.aCadaSemanas, pessoas.length) : 0;
+    const ordem = pessoas.map((_, i) => pessoas[(ini + i) % pessoas.length]);
     const ehVocal = ehFuncaoVocal(v.funcao.nome);
     // Regra FIXA: entram todas as pessoas da lista, em qualquer função (nenhuma fica travada).
     // Em RODIZIO, a quantidade da vaga continua definindo quantos são escolhidos por vez.
-    const quantidade = r.tipo === "FIXO" ? pessoas.length : v.quantidade;
+    const quantidade = Math.min(r.tipo === "FIXO" ? pessoas.length : v.quantidade, pessoas.length);
     // Vocal fica no grupo da regra quando ele toca neste culto; instrumentos são do culto todo.
     const grupoId = ehVocal && r.grupoId && gruposDoEvento.includes(r.grupoId) ? r.grupoId : null;
-    return escolherPessoas(pessoas, ini, Math.min(quantidade, pessoas.length),
-      (usuarioId) => !indisponivelEm(periodos, usuarioId, iso))
-      .map((usuarioId) => ({ usuarioId, funcaoId: v.funcaoId, grupoId }));
-  });
+    planos.push({ funcaoId: v.funcaoId, grupoId, quantidade, ordem, selecionados: [] });
+  }
+
+  const regrasNunca = familia
+    .filter((f) => f.tipo === "NUNCA_JUNTOS" && f.membros.length >= 2)
+    .map((f) => [...new Set(f.membros)]);
+  const regrasSempre = familia
+    .filter((f) => f.tipo === "SEMPRE_JUNTOS" && f.membros.length >= 2)
+    .map((f) => [...new Set(f.membros)]);
+
+  const noEvento = () => new Set(planos.flatMap((p) => p.selecionados));
+  const disponivel = (usuarioId: string) => !indisponivelEm(periodos, usuarioId, iso);
+  const conflitaNunca = (usuarioId: string, escalados: Set<string>) =>
+    regrasNunca.some((g) => g.includes(usuarioId) && g.some((m) => m !== usuarioId && escalados.has(m)));
+  const parceirosSempre = (usuarioId: string) =>
+    regrasSempre.filter((g) => g.includes(usuarioId)).flatMap((g) => g.filter((m) => m !== usuarioId));
+
+  // Primeira passada: rodízio/fixo de cada vaga, respeitando indisponibilidade,
+  // "nunca juntos" e priorizando parceiros de "sempre juntos" já escalados no culto.
+  for (const plano of planos) {
+    const escalados = noEvento();
+    while (plano.selecionados.length < plano.quantidade) {
+      const naVaga = new Set(plano.selecionados);
+      const restantes = plano.ordem.filter((id) =>
+        !naVaga.has(id) && disponivel(id) && !conflitaNunca(id, escalados),
+      );
+      if (!restantes.length) break;
+      const parceiro = restantes.find((id) =>
+        parceirosSempre(id).some((p) => escalados.has(p)),
+      );
+      const escolhido = parceiro ?? restantes[0];
+      plano.selecionados.push(escolhido);
+      escalados.add(escolhido);
+    }
+  }
+
+  // "Sempre juntos": se um membro do grupo foi escalado, inclui os demais no
+  // mesmo culto quando houver vaga/função compatível (com sobra ou substituindo
+  // alguém que não esteja preso a outro grupo "sempre juntos").
+  for (const grupo of regrasSempre) {
+    const escalados = noEvento();
+    if (!grupo.some((m) => escalados.has(m))) continue;
+    for (const membro of grupo) {
+      const atuais = noEvento();
+      if (atuais.has(membro) || !disponivel(membro) || conflitaNunca(membro, atuais)) continue;
+      const elegiveis = planos.filter((p) => p.ordem.includes(membro) && !p.selecionados.includes(membro));
+      if (!elegiveis.length) continue;
+      const comSobra = elegiveis.find((p) => p.selecionados.length < p.quantidade);
+      if (comSobra) {
+        comSobra.selecionados.push(membro);
+        continue;
+      }
+      const protegidos = new Set<string>();
+      for (const g of regrasSempre) {
+        if (g.some((m) => atuais.has(m))) g.forEach((m) => protegidos.add(m));
+      }
+      for (const plano of elegiveis) {
+        let pos = -1;
+        for (let i = plano.selecionados.length - 1; i >= 0; i--) {
+          if (!protegidos.has(plano.selecionados[i])) { pos = i; break; }
+        }
+        if (pos === -1) continue;
+        plano.selecionados[pos] = membro;
+        break;
+      }
+    }
+  }
+
+  return planos.flatMap((p) =>
+    p.selecionados.map((usuarioId) => ({ usuarioId, funcaoId: p.funcaoId, grupoId: p.grupoId })),
+  );
+}
+
+async function carregarRegrasFamilia(igrejaId: string): Promise<RegraFamiliaGrupo[]> {
+  const [grupos, pares] = await Promise.all([
+    prisma.grupoFamiliar.findMany({
+      where: { igrejaId },
+      include: { membros: { select: { usuarioId: true } } },
+    }),
+    prisma.regraFamilia.findMany({ where: { igrejaId } }),
+  ]);
+  return [
+    ...grupos
+      .map((g) => ({ tipo: g.tipo, membros: g.membros.map((m) => m.usuarioId) }))
+      .filter((g) => g.membros.length >= 2),
+    ...normalizarParesFamilia(pares),
+  ];
 }
 
 export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Date()) {
@@ -62,13 +160,16 @@ export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Dat
     },
   });
   // Indisponibilidades do período: quem está de férias/ausente é pulado na geração.
-  const brutas = await prisma.indisponibilidade.findMany({
-    where: {
-      usuario: { igrejaId: ctx.igrejaId },
-      dataInicio: { lte: janela.fim }, dataFim: { gte: janela.inicio },
-    },
-    select: { usuarioId: true, dataInicio: true, dataFim: true },
-  });
+  const [brutas, regrasFamilia] = await Promise.all([
+    prisma.indisponibilidade.findMany({
+      where: {
+        usuario: { igrejaId: ctx.igrejaId },
+        dataInicio: { lte: janela.fim }, dataFim: { gte: janela.inicio },
+      },
+      select: { usuarioId: true, dataInicio: true, dataFim: true },
+    }),
+    carregarRegrasFamilia(ctx.igrejaId),
+  ]);
   const periodos: PeriodoIndisponivel[] = brutas.map((p) => ({
     usuarioId: p.usuarioId,
     inicio: p.dataInicio.toISOString().slice(0, 10),
@@ -113,7 +214,9 @@ export async function gerarProximas4Semanas(ctx: Contexto, agora: Date = new Dat
         continue;
       }
 
-      const escalas = montarEscalasAutomaticas(m.vagas, m.regras, m.grupos.map((g) => g.grupoId), data, iso, periodos);
+      const escalas = montarEscalasAutomaticas(
+        m.vagas, m.regras, m.grupos.map((g) => g.grupoId), data, iso, periodos, regrasFamilia,
+      );
       const nomesFuncao = new Map(m.vagas.map((v) => [v.funcaoId, v.funcao.nome]));
       for (const e of escalas) {
         avisosGerados.push({
@@ -495,16 +598,21 @@ export async function criarEventoAvulso(
     throw new HttpError(409, "Já existe um culto deste modelo nesta data. Edite ou mova o existente em vez de criar outro.");
 
   const dia = new Date(`${dados.data}T00:00:00Z`);
-  const brutas = await prisma.indisponibilidade.findMany({
-    where: { usuario: { igrejaId: ctx.igrejaId }, dataInicio: { lte: dia }, dataFim: { gte: dia } },
-    select: { usuarioId: true, dataInicio: true, dataFim: true },
-  });
+  const [brutas, regrasFamilia] = await Promise.all([
+    prisma.indisponibilidade.findMany({
+      where: { usuario: { igrejaId: ctx.igrejaId }, dataInicio: { lte: dia }, dataFim: { gte: dia } },
+      select: { usuarioId: true, dataInicio: true, dataFim: true },
+    }),
+    carregarRegrasFamilia(ctx.igrejaId),
+  ]);
   const periodos: PeriodoIndisponivel[] = brutas.map((p) => ({
     usuarioId: p.usuarioId,
     inicio: p.dataInicio.toISOString().slice(0, 10),
     fim: p.dataFim.toISOString().slice(0, 10),
   }));
-  const escalas = montarEscalasAutomaticas(modelo.vagas, modelo.regras, modelo.grupos.map((g) => g.grupoId), dia, dados.data, periodos);
+  const escalas = montarEscalasAutomaticas(
+    modelo.vagas, modelo.regras, modelo.grupos.map((g) => g.grupoId), dia, dados.data, periodos, regrasFamilia,
+  );
   const evento = await prisma.evento.create({
     data: {
       igrejaId: ctx.igrejaId, modeloId: modelo.id, titulo: titulo || modelo.nome, dataHora,
