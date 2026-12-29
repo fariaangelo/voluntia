@@ -56,6 +56,7 @@ export default function Membros() {
   const [convitesAbertos, setConvitesAbertos] = useState<ConviteAberto[]>([]);
   const [editando, setEditando] = useState<FormEdicao>();
   const [fichaImpressao, setFichaImpressao] = useState<Usuario | null>(null);
+  const [igreja, setIgreja] = useState<{ nome: string; endereco?: string | null; logo?: string | null } | null>(null);
   const [tempGerada, setTempGerada] = useState<{ id: string; nome: string; senha: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -76,7 +77,16 @@ export default function Membros() {
     const j = await r.json().catch(() => ({}));
     setConvitesAbertos(j.convites ?? []);
   }
-  useEffect(() => { carregar(); void carregarConvitesAbertos(); }, []);
+  useEffect(() => {
+    carregar();
+    void carregarConvitesAbertos();
+    fetchApi("/api/config").then(async (r) => {
+      if (r.ok) {
+        const j = await r.json().catch(() => null);
+        if (j?.igreja) setIgreja(j.igreja);
+      }
+    }).catch(() => {});
+  }, []);
 
   function falhar(texto: string) { setOk(false); setMsg(texto); }
   function salvarMsg(texto: string) { setOk(true); setMsg(texto); }
@@ -249,6 +259,7 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+      <div className={fichaImpressao ? "space-y-5 print:hidden" : "space-y-5"}>
       <h1 className="text-xl font-bold text-indigo-900">Membros (contas de acesso)</h1>
       <p className="text-gray-600">
         Cadastre aqui as <strong>pessoas que entram no aplicativo</strong> (login). As funções e os grupos
@@ -707,10 +718,23 @@ Preencha nome, e-mail, telefone e crie uma senha. Depois a administração ajust
           </section>
         </>
       )}
+      </div>
 
       {fichaImpressao && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:p-0 print:shadow-none">
+            {igreja && (
+              <div className="mb-4 flex items-center gap-3 border-b border-gray-200 pb-3">
+                {igreja.logo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={comBase("/api/logo")} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-1" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-[#0B2545]">{igreja.nome}</p>
+                  {igreja.endereco && <p className="text-xs text-gray-600">{igreja.endereco}</p>}
+                </div>
+              </div>
+            )}
             <div className="border-b-2 border-[#0B2545] pb-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">Ficha Cadastral de Membro</p>
               <h2 className="text-2xl font-bold text-[#0B2545]">{fichaImpressao.nome}</h2>
