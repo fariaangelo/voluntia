@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ehGestorPapel, comBase, BASE_PATH } from "@/lib/ui";
 import { fetchApi, postJson } from "@/lib/api-client";
@@ -180,23 +181,23 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
   const naoLidas = notificacoes.filter((n) => !n.lida).length;
 
   const linkDrawer = (href: string, texto: string) => (
-    <a key={href} href={comBase(href)} onClick={() => setMenuAberto(false)}
+    <Link key={href} href={comBase(href)} onClick={() => setMenuAberto(false)}
       aria-current={ativo(href) ? "page" : undefined}
       className="menu-link flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold transition active:translate-y-px">
       {texto}
-    </a>
+    </Link>
   );
 
   return (
     <>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-3 sm:px-4">
-        <a href={comBase("/")} className="flex min-w-0 flex-1 items-center gap-3 font-bold">
+        <Link href={comBase("/")} className="flex min-w-0 flex-1 items-center gap-3 font-bold">
           {igreja?.temLogo && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={comBase("/api/logo")} alt="" className="h-10 w-auto max-w-36 shrink-0 rounded-lg bg-white p-1 object-contain" />
           )}
           <span className="truncate text-sm sm:text-base" title={igreja?.nome ?? nome}>{igreja?.nome ?? nome}</span>
-        </a>
+        </Link>
         {carregado && perfil && !semMenu && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <button onClick={() => setNotifAbertas((v) => !v)} aria-expanded={notifAbertas}
@@ -246,7 +247,7 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
                   }).format(new Date(n.criadaEm));
                   return (
                     <li key={n.id}>
-                      <a href={comBase(n.link || "/minhas-escalas")}
+                      <Link href={comBase(n.link || "/minhas-escalas")}
                         onClick={() => {
                           if (!n.lida) void marcarNotificacao(n.id);
                           setNotifAbertas(false);
@@ -255,7 +256,7 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
                         <span className="block leading-snug">{n.titulo}</span>
                         <span className="mt-0.5 block whitespace-pre-line text-xs font-normal opacity-80">{n.mensagem}</span>
                         <span className="mt-1 block text-[10px] font-normal opacity-60">{data}</span>
-                      </a>
+                      </Link>
                     </li>
                   );
                 })}
@@ -271,22 +272,22 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
           <nav aria-label="Menu principal" className="hidden border-t border-white/20 md:block">
             <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-4 py-2">
               {principais.map((i) => (
-                <a key={i.href} href={comBase(i.href)}
+                <Link key={i.href} href={comBase(i.href)}
                   aria-current={ativo(i.href) ? "page" : undefined}
                   className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition active:translate-y-px ${
                     ativo(i.href) ? "bg-white text-indigo-900 shadow-sm" : "bg-white/15 text-white hover:bg-white/25"
                   }`}>
                   {i.texto}
-                </a>
+                </Link>
               ))}
               {secundarios.map((i) => (
-                <a key={i.href} href={comBase(i.href)}
+                <Link key={i.href} href={comBase(i.href)}
                   aria-current={ativo(i.href) ? "page" : undefined}
                   className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition active:translate-y-px ${
                     ativo(i.href) ? "bg-white text-indigo-900 shadow-sm" : "bg-white/15 text-white hover:bg-white/25"
                   }`}>
                   {i.texto}
-                </a>
+                </Link>
               ))}
               <button onClick={() => void sair()} disabled={saindo}
                 className="ml-auto inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-rose-600/80 active:translate-y-px disabled:opacity-50">
@@ -327,13 +328,13 @@ export default function MenuPrincipal({ igreja, nome }: { igreja: Igreja; nome: 
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
             <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${principais.length}, minmax(0, 1fr))` }}>
               {principais.map((i) => (
-                <a key={i.href} href={comBase(i.href)}
+                <Link key={i.href} href={comBase(i.href)}
                   aria-current={ativo(i.href) ? "page" : undefined}
                   className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-semibold transition active:translate-y-px sm:text-[11px]">
                   <img src={comBase(`/icons/${i.icone}`)} alt=""
                     className={`h-7 w-7 rounded-[7px] ${ativo(i.href) ? "ring-2 ring-[#13C9B5]" : "opacity-80"}`} />
                   <span className="max-w-full text-center leading-tight">{i.texto}</span>
-                </a>
+                </Link>
               ))}
             </div>
           </nav>
