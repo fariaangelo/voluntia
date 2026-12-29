@@ -31,8 +31,11 @@ export const GET = rota(async (_req: Request, { params }: P) => {
     .setIssuedAt()
     .setExpirationTime("365d")
     .sign(segredo());
-  const texto = `Voluntia|${usuario.igreja.nome}|${usuario.nome}|${usuario.papelGlobal}|${token}`;
-  const qr = await QRCode.toDataURL(texto, { width: 360, margin: 1 });
+  const proto = _req.headers.get("x-forwarded-proto") ?? "https";
+  const host = _req.headers.get("x-forwarded-host") ?? _req.headers.get("host") ?? "localhost:3000";
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const urlValidacao = `${proto}://${host}${base}/carteirinha/validar?token=${encodeURIComponent(token)}`;
+  const qr = await QRCode.toDataURL(urlValidacao, { width: 360, margin: 1 });
   return Response.json({
     carteirinha: {
       nome: usuario.nome,
